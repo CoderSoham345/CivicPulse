@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CivicIssue, IssueStatus } from './types/issue';
+import { CivicIssue, IssueCategory, IssueStatus } from './types/issue';
 import { INITIAL_ISSUES } from './data/seedIssues';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -32,11 +32,33 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState<string>('map');
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(issues[0]?.id || null);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedWard, setSelectedWard] = useState<string>('All Wards');
-  const [timeframe, setTimeframe] = useState<string>('All');
-  const [severityFilter, setSeverityFilter] = useState<string>('All');
+  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('issue')) {
+      const issueId = params.get('issue');
+      return issueId && issues.some(issue => issue.id === issueId) ? issueId : null;
+    }
+    return issues[0]?.id || null;
+  });
+  const [searchQuery, setSearchQuery] = useState<string>(() => new URLSearchParams(window.location.search).get('q') || '');
+  const [selectedWard, setSelectedWard] = useState<string>(() => {
+    const ward = new URLSearchParams(window.location.search).get('ward');
+    return ward && issues.some(issue => issue.ward === ward) ? ward : 'All Wards';
+  });
+  const [timeframe, setTimeframe] = useState<string>(() => {
+    const value = new URLSearchParams(window.location.search).get('timeframe');
+    return ['Last 24h', 'Last 7d', 'Last 30d'].includes(value || '') ? value! : 'All';
+  });
+  const [severityFilter, setSeverityFilter] = useState<string>(() => {
+    const value = new URLSearchParams(window.location.search).get('severity');
+    return ['critical', 'high', 'medium', 'low'].includes(value || '') ? value! : 'All';
+  });
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<IssueCategory | 'all'>(() => {
+    const value = new URLSearchParams(window.location.search).get('category');
+    return ['pothole', 'waterlogging', 'streetlight', 'drainage', 'garbage'].includes(value || '')
+      ? value as IssueCategory
+      : 'all';
+  });
 
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
@@ -51,12 +73,42 @@ export default function App() {
     }
   }, [issues]);
 
+  // Keep shareable map/filter state in the URL without adding history entries.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const values: Record<string, string> = {
+      issue: selectedIssueId || '',
+      q: searchQuery.trim(),
+      ward: selectedWard === 'All Wards' ? '' : selectedWard,
+      timeframe: timeframe === 'All' ? '' : timeframe,
+      severity: severityFilter === 'All' ? '' : severityFilter,
+      category: selectedCategoryFilter === 'all' ? '' : selectedCategoryFilter
+    };
+
+    Object.entries(values).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    });
+
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [selectedIssueId, searchQuery, selectedWard, timeframe, severityFilter, selectedCategoryFilter]);
+
   const selectedIssue = issues.find(i => i.id === selectedIssueId) || null;
 
   // Filter issues
   const filteredIssues = issues.filter(issue => {
     if (selectedWard !== 'All Wards' && issue.ward !== selectedWard) return false;
     if (severityFilter !== 'All' && issue.severity !== severityFilter) return false;
+    if (selectedCategoryFilter !== 'all' && issue.category !== selectedCategoryFilter) return false;
+    if (timeframe !== 'All') {
+      const durationMs = timeframe === 'Last 24h' ? 24 * 60 * 60 * 1000
+        : timeframe === 'Last 7d' ? 7 * 24 * 60 * 60 * 1000
+          : 30 * 24 * 60 * 60 * 1000;
+      const createdAt = Date.parse(issue.createdAt);
+      if (!Number.isFinite(createdAt) || createdAt < Date.now() - durationMs) return false;
+    }
     if (searchQuery.trim() !== '') {
       const q = searchQuery.toLowerCase();
       const matchTitle = issue.title.toLowerCase().includes(q);
@@ -159,6 +211,8 @@ export default function App() {
                     issues={filteredIssues}
                     selectedIssueId={selectedIssueId}
                     onSelectIssue={(issue) => setSelectedIssueId(issue.id)}
+                    selectedCategoryFilter={selectedCategoryFilter}
+                    onCategoryFilterChange={setSelectedCategoryFilter}
                     isPickingLocation={isPickingLocation}
                     onPickLocation={handlePickLocation}
                     pickedLocation={pickedLocation}

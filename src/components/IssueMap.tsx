@@ -7,6 +7,8 @@ interface IssueMapProps {
   issues: CivicIssue[];
   selectedIssueId: string | null;
   onSelectIssue: (issue: CivicIssue) => void;
+  selectedCategoryFilter: IssueCategory | 'all';
+  onCategoryFilterChange: (category: IssueCategory | 'all') => void;
   isPickingLocation: boolean;
   onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
@@ -24,6 +26,8 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   issues,
   selectedIssueId,
   onSelectIssue,
+  selectedCategoryFilter,
+  onCategoryFilterChange,
   isPickingLocation,
   onPickLocation,
   pickedLocation
@@ -36,7 +40,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const pickedMarkerRef = useRef<L.Marker | null>(null);
 
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite' | 'heatmap'>('dark');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<IssueCategory | 'all'>('all');
 
   const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
 
@@ -139,6 +142,14 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       map.setView([pickedLocation.lat, pickedLocation.lng], 15, { animate: true });
     }
   }, [pickedLocation]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const selectedIssue = issues.find(issue => issue.id === selectedIssueId);
+    if (map && selectedIssue) {
+      map.setView([selectedIssue.lat, selectedIssue.lng], Math.max(map.getZoom(), 14), { animate: false });
+    }
+  }, [selectedIssueId]);
 
   // Render markers & heatmap circles
   useEffect(() => {
@@ -272,7 +283,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             <button
               key={cat.key}
               aria-pressed={isActive}
-              onClick={() => setSelectedCategoryFilter(cat.key as any)}
+              onClick={() => onCategoryFilterChange(cat.key as IssueCategory | 'all')}
               className={`px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition border flex items-center gap-1.5 ${
                 isActive
                   ? 'bg-cyan-600 text-white border-cyan-400 shadow-md shadow-cyan-600/30'
