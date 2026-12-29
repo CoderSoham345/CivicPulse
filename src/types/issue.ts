@@ -4,6 +4,13 @@ export type IssueStatus = 'reported' | 'verified' | 'dispatched' | 'in_progress'
 
 export type IssueSeverity = 'low' | 'medium' | 'high' | 'critical';
 
+export interface GeoBounds {
+  north: number;
+  east: number;
+  south: number;
+  west: number;
+}
+
 export interface IssueComment {
   id: string;
   author: string;

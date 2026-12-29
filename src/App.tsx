@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CivicIssue, IssueStatus } from './types/issue';
+import { CivicIssue, GeoBounds, IssueStatus } from './types/issue';
 import { INITIAL_ISSUES } from './data/seedIssues';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -37,6 +37,7 @@ export default function App() {
   const [selectedWard, setSelectedWard] = useState<string>('All Wards');
   const [timeframe, setTimeframe] = useState<string>('All');
   const [severityFilter, setSeverityFilter] = useState<string>('All');
+  const [searchBounds, setSearchBounds] = useState<GeoBounds | null>(null);
 
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
@@ -67,6 +68,13 @@ export default function App() {
     }
     return true;
   });
+
+  const areaFilteredIssues = searchBounds
+    ? filteredIssues.filter(issue =>
+      issue.lat <= searchBounds.north && issue.lat >= searchBounds.south &&
+      issue.lng <= searchBounds.east && issue.lng >= searchBounds.west
+    )
+    : filteredIssues;
 
   const handleUpvote = (id: string) => {
     setIssues(prev =>
@@ -150,7 +158,7 @@ export default function App() {
           {activeTab === 'map' && (
             <>
               {/* Executive KPI Metric Row */}
-              <KpiMetricRow issues={issues} />
+              <KpiMetricRow issues={areaFilteredIssues} />
 
               {/* Main Split Workspace (65% Spatial Map / 35% Analytics & Inspector) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -161,6 +169,7 @@ export default function App() {
                     onSelectIssue={(issue) => setSelectedIssueId(issue.id)}
                     isPickingLocation={isPickingLocation}
                     onPickLocation={handlePickLocation}
+                    onSearchArea={setSearchBounds}
                     pickedLocation={pickedLocation}
                   />
                 </div>
@@ -182,7 +191,7 @@ export default function App() {
           {activeTab === 'analytics' && <AnalyticsView issues={issues} />}
           {activeTab === 'feed' && (
             <IncidentFeedView
-              issues={filteredIssues}
+              issues={areaFilteredIssues}
               onSelectIssue={(issue) => setSelectedIssueId(issue.id)}
               onJumpToMap={() => setActiveTab('map')}
             />

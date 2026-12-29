@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { CivicIssue, IssueCategory } from '../types/issue';
-import { Radio, Layers, Flame, MapPin } from 'lucide-react';
+import { CivicIssue, GeoBounds, IssueCategory } from '../types/issue';
+import { Radio, Layers, Flame, MapPin, Search } from 'lucide-react';
 
 interface IssueMapProps {
   issues: CivicIssue[];
@@ -9,6 +9,7 @@ interface IssueMapProps {
   onSelectIssue: (issue: CivicIssue) => void;
   isPickingLocation: boolean;
   onPickLocation: (lat: number, lng: number) => void;
+  onSearchArea: (bounds: GeoBounds) => void;
   pickedLocation?: { lat: number; lng: number } | null;
 }
 
@@ -26,6 +27,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   onSelectIssue,
   isPickingLocation,
   onPickLocation,
+  onSearchArea,
   pickedLocation
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -37,6 +39,8 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite' | 'heatmap'>('dark');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<IssueCategory | 'all'>('all');
+  const [showSearchArea, setShowSearchArea] = useState(false);
+  const userMovedMapRef = useRef(false);
 
   const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
 
@@ -77,6 +81,13 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     heatmapLayerRef.current = heatGroup;
 
     mapInstanceRef.current = map;
+
+    map.on('dragstart zoomstart', () => {
+      userMovedMapRef.current = true;
+    });
+    map.on('moveend', () => {
+      if (userMovedMapRef.current) setShowSearchArea(true);
+    });
 
     return () => {
       map.remove();
@@ -146,13 +157,51 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     const heatGroup = heatmapLayerRef.current;
     const map = mapInstanceRef.current;
     if (!layerGroup || !heatGroup || !map) return;
+    const activeMap = map;
+    const activeMarkerLayer = layerGroup;
+    const activeHeatLayer = heatGroup;
 
     layerGroup.clearLayers();
     heatGroup.clearLayers();
 
     const filtered = issues.filter(i => selectedCategoryFilter === 'all' || i.category === selectedCategoryFilter);
 
+    const clusters = new Map<string, CivicIssue[]>();
+    const cellSize = Math.max(36, 72 - map.getZoom() * 3);
     filtered.forEach((issue) => {
+      const point = activeMap.latLngToContainerPoint([issue.lat, issue.lng]);
+      const cell = `${Math.floor(point.x / cellSize)}:${Math.floor(point.y / cellSize)}`;
+      clusters.set(cell, [...(clusters.get(cell) || []), issue]);
+    });
+
+    clusters.forEach((cluster) => {
+      if (cluster.length > 1) {
+        const center: [number, number] = [
+          cluster.reduce((sum, issue) => sum + issue.lat, 0) / cluster.length,
+          cluster.reduce((sum, issue) => sum + issue.lng, 0) / cluster.length
+        ];
+        const icon = L.divIcon({
+          className: 'civic-issue-cluster',
+          html: `<div style="width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(8,145,178,.95);border:2px solid #67e8f9;color:#fff;font-weight:800;font-size:13px;box-shadow:0 0 0 6px rgba(6,182,212,.2),0 8px 20px rgba(0,0,0,.45)">${cluster.length}</div>`,
+          iconSize: [42, 42],
+          iconAnchor: [21, 21]
+        });
+        const clusterMarker = L.marker(center, { icon, keyboard: true, title: `${cluster.length} incidents; activate to zoom in` });
+        clusterMarker.on('click', () => {
+          const bounds = L.latLngBounds(cluster.map(issue => [issue.lat, issue.lng] as [number, number]));
+          if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+            activeMap.setView(center, Math.min(activeMap.getZoom() + 2, activeMap.getMaxZoom()), { animate: true });
+          } else {
+            activeMap.fitBounds(bounds, { padding: [48, 48], maxZoom: 17, animate: true });
+          }
+        });
+        activeMarkerLayer.addLayer(clusterMarker);
+      } else {
+        renderIssue(cluster[0]);
+      }
+    });
+
+    function renderIssue(issue: CivicIssue) {
       const isSelected = issue.id === selectedIssueId;
       const color = CATEGORY_COLORS[issue.category] || '#06b6d4';
       const radius = Math.max(8, Math.min(22, 8 + issue.upvotes / 3));
@@ -166,7 +215,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           fillOpacity: 0.25,
           weight: 1
         });
-        heatGroup.addLayer(heatCircle);
+        activeHeatLayer.addLayer(heatCircle);
       }
 
       const circleMarker = L.circleMarker([issue.lat, issue.lng], {
@@ -204,12 +253,25 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
       circleMarker.on('click', () => {
         onSelectIssue(issue);
-        map.setView([issue.lat, issue.lng], Math.max(map.getZoom(), 14), { animate: true });
+        activeMap.setView([issue.lat, issue.lng], Math.max(activeMap.getZoom(), 14), { animate: true });
       });
 
-      layerGroup.addLayer(circleMarker);
-    });
+      activeMarkerLayer.addLayer(circleMarker);
+    }
   }, [issues, selectedIssueId, onSelectIssue, selectedCategoryFilter, mapStyle]);
+
+  const handleSearchArea = () => {
+    const bounds = mapInstanceRef.current?.getBounds();
+    if (!bounds) return;
+    onSearchArea({
+      north: bounds.getNorth(),
+      east: bounds.getEast(),
+      south: bounds.getSouth(),
+      west: bounds.getWest()
+    });
+    userMovedMapRef.current = false;
+    setShowSearchArea(false);
+  };
 
   const categoryCounts = {
     all: issues.length,
@@ -297,6 +359,15 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
             Click anywhere on the Mumbai map to place your incident pin
           </div>
+        )}
+        {showSearchArea && !isPickingLocation && (
+          <button
+            type="button"
+            onClick={handleSearchArea}
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] inline-flex items-center gap-2 rounded-full border border-cyan-300/50 bg-slate-950/95 px-4 py-2.5 text-xs font-bold text-white shadow-xl shadow-cyan-950/40 backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+          >
+            <Search className="h-3.5 w-3.5 text-cyan-300" /> Search this area
+          </button>
         )}
       </div>
 
