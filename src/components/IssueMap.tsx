@@ -271,16 +271,17 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           return (
             <button
               key={cat.key}
+              type="button"
               aria-pressed={isActive}
               onClick={() => setSelectedCategoryFilter(cat.key as any)}
-              className={`px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition border flex items-center gap-1.5 ${
+              className={`px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition border flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
                 isActive
-                  ? 'bg-cyan-600 text-white border-cyan-400 shadow-md shadow-cyan-600/30'
+                  ? 'bg-cyan-700 text-white border-cyan-300 shadow-md shadow-cyan-600/30'
                   : 'bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-200'
               }`}
             >
               <span>{cat.label}</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-cyan-700 text-white' : 'bg-slate-950 text-slate-500'}`}>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-cyan-800 text-white' : 'bg-slate-950 text-slate-300'}`}>
                 {cat.count}
               </span>
             </button>

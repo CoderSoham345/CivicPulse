@@ -47,8 +47,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <h1 className="text-lg font-black text-slate-100 tracking-tight">
             Civic Intelligence Command Center
           </h1>
-          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             SYSTEM ONLINE • 24 WARDS ACTIVE
           </span>
         </div>
@@ -65,10 +65,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <input
             ref={searchInputRef}
             type="text"
+            aria-label="Search incidents, wards, and landmarks"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search incidents, wards, landmarks... (⌘K)"
-            className="w-full pl-10 pr-14 py-2 bg-slate-900/90 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition shadow-inner"
+            className="w-full pl-10 pr-14 py-2 bg-slate-900/90 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 transition shadow-inner"
           />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 font-mono">
             ⌘K
@@ -79,9 +80,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
           <MapPin className="w-3.5 h-3.5 text-cyan-400 mr-2 shrink-0" />
           <select
+            aria-label="Filter by ward"
             value={selectedWard}
             onChange={(e) => onWardChange(e.target.value)}
-            className="bg-transparent focus:outline-none cursor-pointer text-slate-200"
+            className="bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded cursor-pointer text-slate-100"
           >
             <option value="All Wards">All Mumbai Wards (24)</option>
             <option value="S Ward (Bhandup)">S Ward (Bhandup)</option>
@@ -97,9 +99,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
           <Calendar className="w-3.5 h-3.5 text-blue-400 mr-2 shrink-0" />
           <select
+            aria-label="Filter by timeframe"
             value={timeframe}
             onChange={(e) => onTimeframeChange(e.target.value)}
-            className="bg-transparent focus:outline-none cursor-pointer text-slate-200"
+            className="bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded cursor-pointer text-slate-100"
           >
             <option value="All">All Time</option>
             <option value="Last 24h">Last 24h</option>
@@ -112,9 +115,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
           <AlertCircle className="w-3.5 h-3.5 text-rose-400 mr-2 shrink-0" />
           <select
+            aria-label="Filter by severity"
             value={severityFilter}
             onChange={(e) => onSeverityChange(e.target.value)}
-            className="bg-transparent focus:outline-none cursor-pointer text-slate-200"
+            className="bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 rounded cursor-pointer text-slate-100"
           >
             <option value="All">Severity: All</option>
             <option value="critical">Critical</option>
@@ -128,17 +132,18 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Right Actions: Report button, Notifications, Avatar */}
       <div className="flex items-center gap-3">
         <button
+          type="button"
           onClick={onOpenReportModal}
-          className="px-4 py-2 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2 active:scale-95"
+          className="px-4 py-2 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
         >
           <PlusCircle className="w-4 h-4" /> Report New Incident
         </button>
 
         <div className="relative">
-          <button className="p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-400 hover:text-white transition">
+          <button type="button" aria-label="Notifications" className="p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-300 hover:text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
             <Bell className="w-4 h-4" />
           </button>
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-cyan-400 rounded-full animate-ping"></span>
+          <span aria-hidden="true" className="absolute top-1.5 right-1.5 w-2 h-2 bg-cyan-400 rounded-full animate-ping"></span>
         </div>
 
         <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-700 shadow-md">

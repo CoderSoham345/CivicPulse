@@ -47,8 +47,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
           return (
             <button
               key={item.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold transition group ${
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-semibold transition group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
                 isActive
                   ? 'bg-gradient-to-r from-cyan-600/25 to-blue-600/20 text-cyan-300 border-l-4 border-l-cyan-400 border border-cyan-500/30 shadow-lg shadow-cyan-500/10'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent'
@@ -59,12 +61,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
                 <span>{item.label}</span>
               </div>
               {item.badge && (
-                <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${isActive ? 'bg-cyan-500/30 text-cyan-300' : 'bg-slate-900 text-slate-400'}`}>
+                <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${isActive ? 'bg-cyan-500/30 text-cyan-200' : 'bg-slate-900 text-slate-300'}`}>
                   {item.badge}
                 </span>
               )}
               {item.count && (
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${isActive ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-900 text-slate-500'}`}>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${isActive ? 'bg-cyan-500/20 text-cyan-200' : 'bg-slate-900 text-slate-200'}`}>
                   {item.count}
                 </span>
               )}
