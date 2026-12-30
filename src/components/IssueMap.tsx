@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
 import { Radio, Layers, Flame, MapPin } from 'lucide-react';
+import { createDarkTileLayer, DARK_TILE_URL, MAP_API_KEY, MUMBAI_CENTER } from '../utils/mapTiles';
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
 import { buildIssuePopupHtml, buildIssueTooltipHtml } from '../utils/sanitize';
 
@@ -13,8 +14,6 @@ interface IssueMapProps {
   selectedCategoryFilter: CategoryFilter;
   onCategoryChange: (category: CategoryFilter) => void;
   onSelectIssue: (issue: CivicIssue) => void;
-  isPickingLocation: boolean;
-  onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
 }
 
@@ -33,8 +32,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   selectedCategoryFilter,
   onCategoryChange,
   onSelectIssue,
-  isPickingLocation,
-  onPickLocation,
   pickedLocation
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -47,33 +44,18 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite'>('dark');
   const [displayMode, setDisplayMode] = useState<'pins' | 'heatmap' | 'both'>('both');
 
-  const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
-
   // Initialize Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
-    const mumbaiCoords: [number, number] = [19.1136, 72.9062];
     const map = L.map(mapContainerRef.current, {
-      center: mumbaiCoords,
+      center: MUMBAI_CENTER,
       zoom: 12,
       zoomControl: false
     });
 
-    // Primary MapTiler dark vector tile with CARTO fallback
-    const tileUrl = `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
-    const tileLayer = L.tileLayer(tileUrl, {
-      attribution: '&copy; MapTiler &copy; OpenStreetMap contributors',
-      maxZoom: 19,
-      errorTileUrl: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    });
-
-    tileLayer.on('tileerror', () => {
-      // Graceful fallback to CARTO dark tiles
-      tileLayer.setUrl('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png');
-    });
-
+    const tileLayer = createDarkTileLayer();
     tileLayer.addTo(map);
     tileLayerRef.current = tileLayer;
 
@@ -91,7 +73,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, [apiKey]);
+  }, []);
 
   // Handle base map style (Dark / Satellite)
   useEffect(() => {
@@ -99,30 +81,11 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     if (!tileLayer) return;
 
     if (mapStyle === 'satellite') {
-      tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`);
+      tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${MAP_API_KEY}`);
     } else {
-      tileLayer.setUrl(`https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`);
+      tileLayer.setUrl(DARK_TILE_URL);
     }
-  }, [mapStyle, apiKey]);
-
-  // Handle Map click for location picking
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    map.off('click');
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      if (isPickingLocation) {
-        onPickLocation(e.latlng.lat, e.latlng.lng);
-      }
-    });
-
-    if (isPickingLocation) {
-      map.getContainer().style.cursor = 'crosshair';
-    } else {
-      map.getContainer().style.cursor = '';
-    }
-  }, [isPickingLocation, onPickLocation]);
+  }, [mapStyle]);
 
   // Handle picked marker preview
   useEffect(() => {
@@ -305,13 +268,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       {/* Leaflet Map Canvas */}
       <div className="relative flex-1 w-full bg-slate-950">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
-
-        {isPickingLocation && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-35 bg-cyan-600/95 backdrop-blur-md text-white px-5 py-2.5 rounded-full shadow-2xl border border-cyan-300/50 text-xs font-bold flex items-center gap-2 animate-pulse">
-            <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
-            Click anywhere on the Mumbai map to place your incident pin
-          </div>
-        )}
       </div>
 
       {/* Bottom Live Ticker Strip */}

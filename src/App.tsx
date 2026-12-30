@@ -7,6 +7,7 @@ import { KpiMetricRow } from './components/KpiMetricRow';
 import { IssueMap } from './components/IssueMap';
 import { DetailPanel } from './components/DetailPanel';
 import { ReportModal } from './components/ReportModal';
+import { LocationPicker } from './components/LocationPicker';
 import { AnalyticsView } from './components/AnalyticsView';
 import { IncidentFeedView } from './components/IncidentFeedView';
 import { WardLeaderboardView } from './components/WardLeaderboardView';
@@ -159,10 +160,14 @@ export default function App() {
     setActiveTab('map');
   };
 
-  const handlePickLocation = (lat: number, lng: number) => {
-    setPickedLocation({ lat, lng });
+  const closeLocationPicker = () => {
     setIsPickingLocation(false);
     setIsReportModalOpen(true);
+  };
+
+  const handleConfirmLocation = (location: { lat: number; lng: number }) => {
+    setPickedLocation(location);
+    closeLocationPicker();
   };
 
   return (
@@ -202,8 +207,6 @@ export default function App() {
                     selectedCategoryFilter={category}
                     onCategoryChange={category => setView(previous => ({ ...previous, category }))}
                     onSelectIssue={selectIssue}
-                    isPickingLocation={isPickingLocation}
-                    onPickLocation={handlePickLocation}
                     pickedLocation={pickedLocation}
                   />
                 </div>
@@ -255,6 +258,14 @@ export default function App() {
         pickedLocation={pickedLocation}
         setPickedLocation={setPickedLocation}
       />
+
+      {isPickingLocation && (
+        <LocationPicker
+          initialLocation={pickedLocation}
+          onConfirm={handleConfirmLocation}
+          onCancel={closeLocationPicker}
+        />
+      )}
     </div>
   );
 }
