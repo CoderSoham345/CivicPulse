@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useTransition } from 'react';
+import React, { useState, useEffect, useTransition, useRef } from 'react';
 import { CivicIssue, IssueStatus } from './types/issue';
 import { INITIAL_ISSUES } from './data/seedIssues';
 import { Sidebar } from './components/Sidebar';
@@ -48,6 +48,28 @@ export default function App() {
   };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [severityFilter, setSeverityFilter] = useState<string>('All');
+
+  const feedRegionRef = useRef<HTMLDivElement>(null);
+  const shouldFocusFeedRef = useRef(false);
+
+  const handleSkipToFeed = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+
+    if (activeTab === 'feed') {
+      feedRegionRef.current?.focus();
+      return;
+    }
+
+    shouldFocusFeedRef.current = true;
+    setActiveTab('feed');
+  };
+
+  useEffect(() => {
+    if (activeTab === 'feed' && shouldFocusFeedRef.current) {
+      shouldFocusFeedRef.current = false;
+      feedRegionRef.current?.focus();
+    }
+  }, [activeTab]);
 
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
@@ -108,6 +130,40 @@ export default function App() {
     return true;
   });
 
+  const commonCategory =
+    filteredIssues.length > 0 &&
+    filteredIssues.every(issue => issue.category === filteredIssues[0].category)
+      ? filteredIssues[0].category
+      : '';
+
+  const resultAnnouncement = (() => {
+    const count = filteredIssues.length;
+    const issueType = [
+      severityFilter !== 'All' ? severityFilter : '',
+      commonCategory
+    ].filter(Boolean).join(' ');
+
+    const noun = count === 1 ? 'issue' : 'issues';
+    const description = issueType ? `${issueType} ${noun}` : noun;
+    const wardContext = selectedWard !== 'All Wards' ? ` in ${selectedWard}` : '';
+    const searchContext = searchQuery.trim()
+      ? ` matching "${searchQuery.trim()}"`
+      : '';
+
+    if (count === 0) {
+      const filters = [
+        severityFilter !== 'All' ? `${severityFilter} severity` : '',
+        selectedWard !== 'All Wards' ? selectedWard : '',
+        searchQuery.trim() ? `matching "${searchQuery.trim()}"` : ''
+      ].filter(Boolean).join(', ');
+
+      return filters
+        ? `No issues found for ${filters}.`
+        : 'No issues found.';
+    }
+
+    return `Showing ${count} ${description}${wardContext}${searchContext}.`;
+  })();
   const handleUpvote = (id: string) => {
     setIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, upvotes: i.upvotes + 1 } : i))
@@ -167,6 +223,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
+      <a
+        href="#incident-feed"
+        onClick={handleSkipToFeed}
+        aria-controls="incident-feed"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-3 focus:font-bold focus:text-slate-950 focus:shadow-xl"
+      >
+        Skip to Incident Feed
+      </a>
       {/* Left Sidebar */}
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
@@ -183,6 +247,7 @@ export default function App() {
           severityFilter={severityFilter}
           onSeverityChange={setSeverityFilter}
           onOpenReportModal={() => setIsReportModalOpen(true)}
+          resultAnnouncement={resultAnnouncement}
         />
 
         {/* Dynamic View Body */}
@@ -225,11 +290,19 @@ export default function App() {
 
           {activeTab === 'analytics' && <AnalyticsView issues={issues} />}
           {activeTab === 'feed' && (
-            <IncidentFeedView
-              issues={filteredIssues}
-              onSelectIssue={selectIssue}
-              onJumpToMap={() => setActiveTab('map')}
-            />
+            <div
+              id="incident-feed"
+              ref={feedRegionRef}
+              role="region"
+              aria-label="Incident feed"
+              tabIndex={-1}
+            >
+              <IncidentFeedView
+                issues={filteredIssues}
+                onSelectIssue={selectIssue}
+                onJumpToMap={() => setActiveTab('map')}
+              />
+            </div>
           )}
           {activeTab === 'leaderboards' && <WardLeaderboardView />}
           {activeTab === 'dispatch' && (
