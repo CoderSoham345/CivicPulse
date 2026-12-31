@@ -60,3 +60,30 @@ npm install
 
 # 3. Start the development server
 npm run dev
+```
+
+---
+
+## Architecture & Data Flow
+
+```mermaid
+flowchart TD
+    User[User] --> TopBar[TopBar filters]
+    User --> ReportModal[ReportModal]
+    ReportModal --> Duplicate[Haversine duplicate detector]
+    Duplicate --> Storage[(localStorage)]
+    Storage --> IssueMap[IssueMap]
+    TopBar --> IssueMap
+    IssueMap --> DetailPanel[DetailPanel]
+    IssueMap --> Tiles[MapTiler]
+    Tiles -. fallback .-> Carto[CARTO]
+```
+
+Data flow:
+- User filters issues in TopBar.
+- User reports an issue in ReportModal.
+- Duplicate detector checks nearby reports.
+- Data is saved in localStorage.
+- IssueMap shows issues on the map.
+- DetailPanel shows one issue in detail.
+- Map uses MapTiler, with CARTO as fallback.
