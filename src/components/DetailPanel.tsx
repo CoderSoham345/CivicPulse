@@ -21,6 +21,20 @@ const STATUS_ICONS: Record<IssueStatus, React.ReactNode> = {
   resolved: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
 };
 
+function formatReportedDate(createdAt: string): string {
+  const parsed = new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return createdAt || 'Unknown';
+  }
+  return parsed.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   selectedIssue,
   isLoading = false,
@@ -41,6 +55,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   useEffect(() => {
     setImageError(false);
   }, [selectedIssue?.id]);
+
+  
 
   // Clear the share message after a short time
   useEffect(() => {
@@ -68,7 +84,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     return (
       <div className="space-y-5 select-none">
         {/* Ward Health Leaderboard Card when no issue is selected */}
-        <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-2xl space-y-4">
+        <div className="print:hidden bg-slate-900/80 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-2xl space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-200">
               Ward Health & Resolution Leaderboard
@@ -174,6 +190,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   ];
 
   const currentStageIndex = stages.findIndex(s => s.status === selectedIssue.status);
+  const hasUploadedImage = Boolean(selectedIssue.imageUrl?.trim() && !imageError);
 
   return (
     <div className="bg-slate-900/85 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-2xl space-y-4 select-none">
@@ -198,8 +215,16 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           <h3 className="text-sm font-black text-slate-100 leading-snug">
             {selectedIssue.title}
           </h3>
+          <div className="hidden print:flex flex-wrap gap-x-6 gap-y-1 text-xs pt-1">
+            <span>
+              <strong className="font-semibold">Incident ID:</strong> {selectedIssue.id}
+            </span>
+            <span>
+              <strong className="font-semibold">Reported:</strong> {formatReportedDate(selectedIssue.createdAt)}
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="print:hidden flex items-center gap-1 shrink-0">
           <span
             role="status"
             className={`text-[10px] font-semibold ${shareMessage?.copied ? 'text-emerald-400' : 'text-rose-400'}`}
@@ -215,13 +240,15 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           >
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
+        <button
+          onClick={onClose}
+          aria-label="Close inspector"
+          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">
@@ -229,8 +256,12 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       </p>
 
       {/* Photo Evidence Container with Rounded Corners, Hidden Overflow, Glass Border, and Fallback State */}
-      <div className="relative rounded-2xl overflow-hidden border border-white/10 aspect-video shadow-2xl bg-slate-950 flex flex-col items-center justify-center">
-        {selectedIssue.imageUrl && !imageError ? (
+      <div
+        className={`relative rounded-2xl overflow-hidden border border-white/10 aspect-video shadow-2xl bg-slate-950 flex flex-col items-center justify-center ${
+          hasUploadedImage ? 'print-evidence-photo' : 'print:hidden'
+        }`}
+      >
+        {hasUploadedImage ? (
           <img
             src={selectedIssue.imageUrl}
             alt={selectedIssue.title}
@@ -254,7 +285,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         )}
 
         {/* Persistent Translucent Top-Right Badge */}
-        <div className="absolute top-3 right-3 z-20 px-3 py-1 bg-slate-950/85 backdrop-blur-md rounded-xl text-[10px] text-emerald-400 border border-emerald-500/30 font-bold flex items-center gap-1.5 shadow-xl">
+        <div className="print:hidden absolute top-3 right-3 z-20 px-3 py-1 bg-slate-950/85 backdrop-blur-md rounded-xl text-[10px] text-emerald-400 border border-emerald-500/30 font-bold flex items-center gap-1.5 shadow-xl">
           <ShieldCheck className="w-3.5 h-3.5" /> ✓ SWoC Verified Evidence
         </div>
       </div>
@@ -271,14 +302,14 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         </div>
         <button
           onClick={() => onUpvote(selectedIssue.id)}
-          className="px-4.5 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-500/30 transition flex items-center gap-1.5 active:scale-95"
+          className="print:hidden px-4.5 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-500/30 transition flex items-center gap-1.5 active:scale-95"
         >
           <ThumbsUp className="w-4 h-4" /> Upvote Severity (+1)
         </button>
       </div>
 
       {/* Horizontal Resolution Pipeline (5-step tracker) */}
-      <div className="space-y-2">
+      <div className="print:hidden space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Resolution Progress Pipeline
@@ -311,7 +342,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       </div>
 
       {/* Action Footer: [+ Add Evidence Photo] and [Discuss (12)] */}
-      <div className="pt-3 border-t border-slate-800 space-y-3">
+      <div className="print:hidden pt-3 border-t border-slate-800 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <button
             onClick={() => setShowEvidenceInput(!showEvidenceInput)}

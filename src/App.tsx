@@ -111,9 +111,19 @@ export default function App() {
   }, [issues]);
 
   const selectedIssue = issues.find(i => i.id === selectedIssueId) || null;
+  const inspectorOpener = useRef<HTMLElement | null>(null);
+
   const selectIssue = (issue: CivicIssue) => {
-    startInspectorTransition(() => setSelectedIssueId(issue.id));
-  };
+  inspectorOpener.current = document.activeElement as HTMLElement;
+  startInspectorTransition(() => setSelectedIssueId(issue.id));
+};
+
+const closeInspector = () => {
+  setSelectedIssueId(null);
+  const el = inspectorOpener.current;
+  if (el && el !== document.body && el.isConnected) el.focus();
+  else document.getElementById('incident-search')?.focus();
+};
 
   // Filter issues
   const filteredIssues = issues.filter(issue => {
@@ -220,9 +230,27 @@ export default function App() {
     setIsPickingLocation(false);
     setIsReportModalOpen(true);
   };
+    useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat) return;
 
+      if (isReportModalOpen) return setIsReportModalOpen(false);
+      if (isPickingLocation) {
+        setIsPickingLocation(false);
+        return setIsReportModalOpen(true);
+      }
+      const el = e.target as HTMLElement;
+      if (el.matches('input, textarea, select')) return el.blur();
+      if (activeTab === 'map' && selectedIssueId) closeInspector();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden">
+    <div
+      data-print-map={activeTab === 'map' ? 'true' : undefined}
+      className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
+    >
       <a
         href="#incident-feed"
         onClick={handleSkipToFeed}
@@ -254,6 +282,14 @@ export default function App() {
         <div className="flex-1 p-6 space-y-6 overflow-y-auto">
           {activeTab === 'map' && (
             <>
+              <h1 className="hidden print:block text-2xl font-black tracking-tight border-b pb-3">
+                CivicPulse Ward Report
+              </h1>
+
+              <p className="hidden print:block text-xs font-semibold uppercase tracking-wider mb-2">
+                City-wide summary (all wards)
+              </p>
+
               {/* Executive KPI Metric Row */}
               <KpiMetricRow issues={issues} isLoading={isInitialLoading} />
 
