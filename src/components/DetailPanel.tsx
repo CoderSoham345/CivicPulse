@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check } from 'lucide-react';
+import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check, Copy, ExternalLink } from 'lucide-react';
 import { CivicIssue, IssueStatus } from '../types/issue';
 import { InspectorSkeleton } from './Skeleton';
 
@@ -49,22 +49,19 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const [evidenceUrl, setEvidenceUrl] = useState('');
   const [showDiscussion, setShowDiscussion] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [shareResult, setShareResult] = useState<{ issueId: string; copied: boolean } | null>(null);
+  const [copyResult, setCopyResult] = useState<{ issueId: string; target: 'link' | 'coordinates'; copied: boolean } | null>(null);
 
   // Reset image error state when selected issue changes
   useEffect(() => {
     setImageError(false);
   }, [selectedIssue?.id]);
 
- feat/4-keyboard-a11y
-  
-
-  // Clear the share message after a short time
+  // Clear the copy message after a short time
   useEffect(() => {
-    if (!shareResult) return;
-    const timer = setTimeout(() => setShareResult(null), 2000);
+    if (!copyResult) return;
+    const timer = setTimeout(() => setCopyResult(null), 2000);
     return () => clearTimeout(timer);
-  }, [shareResult]);
+  }, [copyResult]);
 
   // Escape key clears selection
   useEffect(() => {
@@ -76,7 +73,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
- main
 
   if (isLoading) {
     return <InspectorSkeleton />;
@@ -168,20 +164,26 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setShowEvidenceInput(false);
   };
 
-  const handleShare = async () => {
+  const latitude = selectedIssue.lat.toFixed(5);
+  const longitude = selectedIssue.lng.toFixed(5);
+  const coordinates = `${latitude}, ${longitude}`;
+
+  const handleCopy = async (target: 'link' | 'coordinates') => {
     const issueId = selectedIssue.id;
-    const url = window.location.origin + window.location.pathname + '?issue=' + issueId;
+    const text = target === 'coordinates'
+      ? coordinates
+      : window.location.origin + window.location.pathname + '?issue=' + issueId;
     try {
-      await navigator.clipboard.writeText(url);
-      setShareResult({ issueId, copied: true });
-    } catch (err) {
-      console.error('Failed to copy incident link', err);
-      setShareResult({ issueId, copied: false });
+      await navigator.clipboard.writeText(text);
+      setCopyResult({ issueId, target, copied: true });
+    } catch {
+      setCopyResult({ issueId, target, copied: false });
     }
   };
 
-  // Only show the message for the incident that was shared
-  const shareMessage = shareResult?.issueId === selectedIssue.id ? shareResult : null;
+  const feedback = copyResult?.issueId === selectedIssue.id ? copyResult : null;
+  const shareMessage = feedback?.target === 'link' ? feedback : null;
+  const coordinateMessage = feedback?.target === 'coordinates' ? feedback : null;
 
   const stages: { status: IssueStatus; label: string }[] = [
     { status: 'reported', label: 'Reported' },
@@ -198,7 +200,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     <div className="bg-slate-900/85 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-2xl space-y-4 select-none">
       {/* Header */}
       <div className="flex items-start justify-between pb-3 border-b border-slate-800">
-        <div className="space-y-1.5 pr-2">
+        <div className="min-w-0 space-y-1.5 pr-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
               {selectedIssue.category}
@@ -235,7 +237,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </span>
           <button
             type="button"
-            onClick={handleShare}
+            onClick={() => handleCopy('link')}
             aria-label="Copy link to this incident"
             title="Copy link"
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
@@ -243,27 +245,45 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close inspector"
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
- feat/4-keyboard-a11y
-        <button
-          onClick={onClose}
-          aria-label="Close inspector"
-          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
- main
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">
         <span className="text-cyan-400 font-medium">📍 {selectedIssue.ward} • {selectedIssue.landmark}</span>
       </p>
+
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
+        <span className="select-text font-mono">{coordinates}</span>
+        <button
+          type="button"
+          aria-label="Copy coordinates"
+          title="Copy coordinates"
+          onClick={() => handleCopy('coordinates')}
+          className="print:hidden rounded-lg p-2 hover:bg-slate-800 hover:text-white"
+        >
+          {coordinateMessage?.copied
+            ? <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            : <Copy className="h-4 w-4" aria-hidden="true" />}
+        </button>
+        <a
+          href={`https://www.google.com/maps?q=${latitude},${longitude}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="print:hidden inline-flex items-center gap-1 text-cyan-400 hover:underline"
+        >
+          Open in Maps <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+        <span role="status" className={coordinateMessage?.copied ? 'text-emerald-400' : 'text-rose-400'}>
+          {coordinateMessage && (coordinateMessage.copied ? 'Copied' : 'Could not copy coordinates')}
+        </span>
+      </div>
 
       {/* Photo Evidence Container with Rounded Corners, Hidden Overflow, Glass Border, and Fallback State */}
       <div
