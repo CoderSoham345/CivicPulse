@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useTransition, useRef } from 'react';
 import { CivicIssue, IssueStatus } from './types/issue';
-import { INITIAL_ISSUES } from './data/seedIssues';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { KpiMetricRow } from './components/KpiMetricRow';
@@ -13,24 +12,10 @@ import { WardLeaderboardView } from './components/WardLeaderboardView';
 import { DispatchKanbanView } from './components/DispatchKanbanView';
 import { AuditPrView } from './components/AuditPrView';
 import { parseViewState, serializeViewState } from './utils/viewState';
-
-const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
+import { useIssues } from './utils/useIssues';
 
 export default function App() {
-  const [issues, setIssues] = useState<CivicIssue[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load issues', e);
-    }
-    return INITIAL_ISSUES;
-  });
+  const { issues, updateIssues, saveFailed } = useIssues();
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isInspectorPending, startInspectorTransition] = useTransition();
@@ -52,15 +37,6 @@ export default function App() {
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
   const [pickedLocation, setPickedLocation] = useState<{ lat: number; lng: number } | null>(null);
-
-  // Sync to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(issues));
-    } catch (e) {
-      console.error('Failed to save issues', e);
-    }
-  }, [issues]);
 
   useEffect(() => {
     setIsInitialLoading(false);
@@ -119,23 +95,23 @@ const closeInspector = () => {
   });
 
   const handleUpvote = (id: string) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, upvotes: i.upvotes + 1 } : i))
     );
   };
 
   const handleStatusChange = (id: string, newStatus: IssueStatus) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, status: newStatus } : i))
     );
   };
 
   const handleAddComment = (issueId: string, text: string) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => {
         if (i.id !== issueId) return i;
         const newComment = {
-          id: `comment-${Date.now()}`,
+          id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           author: '@swoc_contributor',
           text,
           timestamp: 'Just now'
@@ -149,13 +125,13 @@ const closeInspector = () => {
   };
 
   const handleAddEvidenceUrl = (issueId: string, url: string) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => (i.id === issueId ? { ...i, imageUrl: url } : i))
     );
   };
 
   const handleAddIssue = (issueData: Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments'>) => {
-    const newId = `issue-${Date.now()}`;
+    const newId = `issue-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const newIssue: CivicIssue = {
       ...issueData,
       id: newId,
@@ -164,7 +140,7 @@ const closeInspector = () => {
       assignedContributor: 'SWoC Contributor Pool',
       comments: []
     };
-    setIssues(prev => [newIssue, ...prev]);
+    updateIssues(prev => [newIssue, ...prev]);
     setSelectedIssueId(newId);
     setActiveTab('map');
   };
@@ -212,6 +188,12 @@ const closeInspector = () => {
           onSeverityChange={setSeverityFilter}
           onOpenReportModal={() => setIsReportModalOpen(true)}
         />
+
+        {saveFailed && (
+          <p role="alert" className="mx-6 mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600">
+            Your latest change could not be saved in this browser. It will be lost if you close or reload this tab.
+          </p>
+        )}
 
         {/* Dynamic View Body */}
         <div className="flex-1 p-6 space-y-6 overflow-y-auto">
