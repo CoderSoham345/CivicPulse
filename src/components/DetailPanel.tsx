@@ -56,9 +56,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setImageError(false);
   }, [selectedIssue?.id]);
 
- feat/4-keyboard-a11y
-  
-
   // Clear the share message after a short time
   useEffect(() => {
     if (!shareResult) return;
@@ -76,7 +73,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
- main
 
   if (isLoading) {
     return <InspectorSkeleton />;
