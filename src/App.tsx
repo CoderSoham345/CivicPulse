@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useTransition, useRef } from 'react';
 import { CivicIssue, IssueStatus } from './types/issue';
 import { INITIAL_ISSUES } from './data/seedIssues';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { KpiMetricRow } from './components/KpiMetricRow';
@@ -17,6 +18,14 @@ import { parseViewState, serializeViewState } from './utils/viewState';
 const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
 
 export default function App() {
+  return (
+    <ErrorBoundary onReset={() => localStorage.removeItem(STORAGE_KEY)}>
+      <Dashboard />
+    </ErrorBoundary>
+  );
+}
+
+function Dashboard() {
   const [issues, setIssues] = useState<CivicIssue[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
