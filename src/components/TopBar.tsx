@@ -28,11 +28,12 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Cmd+K shortcut listener
+    // Cmd+K shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (document.querySelector('[role="dialog"]')) return;
         searchInputRef.current?.focus();
       }
     };
@@ -65,6 +66,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
           <input
             ref={searchInputRef}
+            id="incident-search"
+            aria-label="Search incidents"
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -132,6 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-3">
         <button
           onClick={onOpenReportModal}
+          id="report-incident-btn"
           className="px-4 py-2 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2 active:scale-95"
         >
           <PlusCircle className="w-4 h-4" /> Report New Incident

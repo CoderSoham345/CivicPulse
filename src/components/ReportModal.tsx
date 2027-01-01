@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, MapPin, AlertTriangle, Image as ImageIcon, Sparkles, CheckCircle2 } from 'lucide-react';
 import { CivicIssue, IssueCategory, IssueSeverity } from '../types/issue';
 import { MUMBAI_WARDS } from '../data/seedIssues';
@@ -70,6 +70,33 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     }
   }, [lat, lng, category, existingIssues]);
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.querySelector('input')?.focus();
+
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const items = dialog.querySelectorAll<HTMLElement>('button, input, select, textarea');
+      const first = items[0], last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active) || (!e.shiftKey && active === last)) {
+        e.preventDefault(); first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault(); last.focus();
+      }
+    };
+    window.addEventListener('keydown', trap);
+    return () => {
+      window.removeEventListener('keydown', trap);
+      const target = opener && opener !== document.body && opener.isConnected
+        ? opener : document.getElementById('report-incident-btn');
+      target?.focus();
+    };
+  }, [isOpen]);
   if (!isOpen) return null;
 
   const handleStartPicking = () => {
@@ -106,19 +133,25 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-6 text-slate-100">
+      <div 
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-title"
+        className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-6 text-slate-100">
         <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <div className="p-2 bg-cyan-600/20 text-cyan-400 rounded-xl border border-cyan-500/30">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Report New Civic Incident</h2>
+              <h2 id="report-title" className="text-base font-bold">Report New Civic Incident</h2>
               <p className="text-xs text-slate-400">Contribute to Mumbai SWoC '27 hyperlocal mapper</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />

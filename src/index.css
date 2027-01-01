@@ -1,1 +1,167 @@
 @import "tailwindcss";
+ feat/4-keyboard-a11y
+:where(button, input, select, textarea, a[href]):focus-visible {
+  outline: 2px solid var(--color-cyan-400);
+  outline-offset: 2px;
+
+
+@media print {
+  /* Page setup: scope A4 portrait page box exclusively when the map tab marker is present */
+  @page map-report {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html:has([data-print-map="true"]) {
+    page: map-report;
+    background-color: #ffffff;
+    color: #111827;
+  }
+
+  html:has([data-print-map="true"]) body {
+    margin: 0;
+    background-color: #ffffff;
+    color: #111827;
+  }
+
+  /* Visibility: hide navigation chrome, map workspace, modals, and interactive controls */
+  [data-print-map="true"] > aside,
+  [data-print-map="true"] > div > header,
+  [data-print-map="true"] .lg\:col-span-8,
+  [data-print-map="true"] > .fixed,
+  [data-print-map="true"] .lg\:col-span-4 button,
+  [data-print-map="true"] .lg\:col-span-4 form,
+  [data-print-map="true"] .lg\:grid-cols-4 > div > .mt-3 {
+    display: none;
+  }
+
+  /* Color and contrast: background-graphics-independent white paper & dark ink */
+  [data-print-map="true"],
+  [data-print-map="true"] * {
+    box-shadow: none;
+    text-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    animation: none;
+    transition: none;
+  }
+
+  [data-print-map="true"],
+  [data-print-map="true"] div,
+  [data-print-map="true"] p,
+  [data-print-map="true"] span,
+  [data-print-map="true"] button {
+    background-color: #ffffff;
+    background-image: none;
+  }
+
+  [data-print-map="true"],
+  [data-print-map="true"] [class*="text-"] {
+    color: #111827;
+  }
+
+  [data-print-map="true"] .text-slate-400,
+  [data-print-map="true"] .text-slate-500,
+  [data-print-map="true"] .text-slate-600 {
+    color: #374151;
+  }
+
+  [data-print-map="true"] [class*="border"] {
+    border-color: #d1d5db;
+  }
+
+  [data-print-map="true"] svg {
+    color: #111827;
+    stroke: currentColor;
+  }
+
+  /* Layout and overflow: single-column flow without viewport/scroll clipping */
+  [data-print-map="true"],
+  [data-print-map="true"] > div:not(.fixed),
+  [data-print-map="true"] > div:not(.fixed) > div,
+  [data-print-map="true"] .lg\:grid-cols-12 {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+
+  [data-print-map="true"] .lg\:col-span-4 {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin-top: 1rem;
+  }
+
+  [data-print-map="true"] .lg\:grid-cols-4 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  [data-print-map="true"] .print-evidence-photo {
+    aspect-ratio: auto;
+    height: auto;
+    max-height: 60mm;
+    width: fit-content;
+    max-width: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  [data-print-map="true"] .print-evidence-photo img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 60mm;
+    object-fit: contain;
+  }
+
+  [data-print-map="true"] .min-h-\[300px\] {
+    min-height: 0;
+  }
+
+  [data-print-map="true"] .max-h-40 {
+    max-height: none;
+    overflow: visible;
+  }
+
+  [data-print-map="true"] .truncate {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  [data-print-map="true"] .whitespace-nowrap {
+    white-space: normal;
+  }
+
+  [data-print-map="true"] [class*="line-clamp-"] {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: initial;
+  }
+
+  /* Typography and pagination: natural multi-page flow for long descriptions */
+  [data-print-map="true"] p,
+  [data-print-map="true"] h1,
+  [data-print-map="true"] h2,
+  [data-print-map="true"] h3,
+  [data-print-map="true"] h4 {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    orphans: 3;
+    widows: 3;
+  }
+
+  [data-print-map="true"] .lg\:grid-cols-4 > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+ main
+}
