@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createIssueStore, LEGACY_STORAGE_KEY, STORAGE_KEY } from '../issueStore';
+import { createIssueStore, LEGACY_STORAGE_KEY, STORAGE_KEY, updateLocalIssue } from '../issueStore';
 import { CivicIssue } from '../../types/issue';
 
 const issue = (id: string, extra: Partial<CivicIssue> = {}) =>
@@ -84,5 +84,48 @@ describe('issue store with two tabs', () => {
 
     expect(a.apply(start, add(issue('x'))).saved).toBe(false);
     expect(storage.getItem(STORAGE_KEY)).toBe(newer);
+  });
+});
+
+describe('updateLocalIssue', () => {
+  it('updates user-created reports while preserving identity, votes, status, and comments', () => {
+    const local: CivicIssue = {
+      ...issue('local-1'),
+      isUserCreated: true,
+      upvotes: 7,
+      status: 'verified',
+      comments: [{ id: 'c1', author: '@u', text: 'kept', timestamp: 'Just now' }],
+    };
+    const seed = issue('seed-1');
+    const updated = updateLocalIssue([local, seed], 'local-1', {
+      title: 'Fixed title',
+      description: 'Updated description',
+      category: 'drainage',
+      ward: 'K/East',
+      severity: 'critical',
+      lat: 19.1234,
+      lng: 72.8765,
+    });
+
+    expect(updated[0].title).toBe('Fixed title');
+    expect(updated[0].description).toBe('Updated description');
+    expect(updated[0].category).toBe('drainage');
+    expect(updated[0].ward).toBe('K/East');
+    expect(updated[0].severity).toBe('critical');
+    expect(updated[0].lat).toBe(19.1234);
+    expect(updated[0].lng).toBe(72.8765);
+    expect(updated[0].id).toBe('local-1');
+    expect(updated[0].upvotes).toBe(7);
+    expect(updated[0].status).toBe('verified');
+    expect(updated[0].comments).toHaveLength(1);
+    expect(updated[0].isUserCreated).toBe(true);
+    expect(updated[1]).toEqual(seed);
+  });
+
+  it('refuses to edit non-user-created reports', () => {
+    const seed = issue('seed-1');
+    const result = updateLocalIssue([seed], 'seed-1', { title: 'Tampered' });
+    expect(result[0].title).toBe(seed.title);
+    expect(result[0].isUserCreated).toBeUndefined();
   });
 });

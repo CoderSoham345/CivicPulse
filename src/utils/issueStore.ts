@@ -6,7 +6,32 @@ const BACKUP_KEY = `${STORAGE_KEY}_unreadable`;
 const SCHEMA_VERSION = 1;
 
 export type IssueChange = (issues: CivicIssue[]) => CivicIssue[];
+export type LocalIssueEditableFields = Pick<
+  CivicIssue,
+  'title' | 'description' | 'category' | 'ward' | 'landmark' | 'severity' | 'lat' | 'lng' | 'imageUrl' | 'reporter'
+>;
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Updates only user-created local reports, preserving identity, votes, status, and comments. */
+export function updateLocalIssue(
+  issues: CivicIssue[],
+  id: string,
+  patch: Partial<LocalIssueEditableFields>
+): CivicIssue[] {
+  return issues.map(issue => {
+    if (issue.id !== id || !issue.isUserCreated) return issue;
+    return {
+      ...issue,
+      ...patch,
+      id: issue.id,
+      createdAt: issue.createdAt,
+      upvotes: issue.upvotes,
+      status: issue.status,
+      comments: issue.comments,
+      isUserCreated: true,
+    };
+  });
+}
 
 /** Keeps every issue and comment from both lists. `preferred` wins on other fields. */
 export function mergeIssues(preferred: CivicIssue[], other: CivicIssue[]): CivicIssue[] {

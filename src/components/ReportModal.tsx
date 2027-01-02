@@ -20,6 +20,8 @@ interface ReportModalProps {
   setIsPickingLocation: (picking: boolean) => void;
   pickedLocation: { lat: number; lng: number } | null;
   setPickedLocation: (loc: { lat: number; lng: number } | null) => void;
+  editingIssue?: CivicIssue | null;
+  onUpdateIssue?: (id: string, patch: Partial<Pick<CivicIssue, 'title' | 'description' | 'category' | 'ward' | 'landmark' | 'severity' | 'lat' | 'lng' | 'imageUrl' | 'reporter'>>) => void;
 }
 
 const SAMPLE_IMAGES = [
@@ -38,7 +40,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   isPickingLocation,
   setIsPickingLocation,
   pickedLocation,
-  setPickedLocation
+  setPickedLocation,
+  editingIssue = null,
+  onUpdateIssue
 }) => {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -70,6 +74,22 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   } | null>(null);
 
   const [autoDetectedWard, setAutoDetectedWard] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && editingIssue) {
+      setTitle(editingIssue.title);
+      setDescription(editingIssue.description);
+      setCategory(editingIssue.category);
+      setWard(editingIssue.ward);
+      setLandmark(editingIssue.landmark);
+      setLat(editingIssue.lat);
+      setLng(editingIssue.lng);
+      setImageUrl(editingIssue.imageUrl || '');
+      setReporter(editingIssue.reporter);
+      setSeverity(editingIssue.severity);
+      setAutoDetectedWard(null);
+    }
+  }, [isOpen, editingIssue]);
 
   useEffect(() => {
     if (pickedLocation) {
@@ -204,6 +224,24 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingIssue && onUpdateIssue) {
+      if (!title.trim() || !description.trim() || isCompressing) return;
+      onUpdateIssue(editingIssue.id, {
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        ward,
+        landmark: landmark.trim() || 'Mumbai Junction',
+        severity,
+        lat,
+        lng,
+        imageUrl: uploadedPhoto?.dataUrl || imageUrl || editingIssue.imageUrl,
+        reporter: reporter.trim() || editingIssue.reporter,
+      });
+      setPickedLocation(null);
+      onClose();
+      return;
+    }
  feat/15-photo-upload-preview
     if (!title.trim() || !description.trim() || isCompressing) return;
 
@@ -281,7 +319,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="report-title" className="text-base font-bold">Report New Civic Incident</h2>
+              <h2 id="report-title" className="text-base font-bold">
+                {editingIssue ? 'Edit Local Report' : 'Report New Civic Incident'}
+              </h2>
               <p className="text-xs text-slate-400">Contribute to Mumbai SWoC '27 hyperlocal mapper</p>
             </div>
           </div>
@@ -641,7 +681,7 @@ feat/24-ward-geojson-choropleth
                 type="submit" disabled={saving}
                 className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2"
               >
-                <CheckCircle2 className="w-4 h-4" /> {saving ? 'Saving incident…' : 'Broadcast Incident'}
+                <CheckCircle2 className="w-4 h-4" /> {saving ? 'Saving incident…' : editingIssue ? 'Save Changes' : 'Broadcast Incident'}
               </button>
             </div>
           </fieldset>
