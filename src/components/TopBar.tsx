@@ -3,7 +3,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell } from 'lucide-react';
 
 import React, { useRef, useEffect } from 'react';
-import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff } from 'lucide-react';
+import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff, Menu } from 'lucide-react';
  main
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { TIMEFRAMES, type Timeframe } from '../utils/viewState';
@@ -19,6 +19,8 @@ interface TopBarProps {
   severityFilter: string;
   onSeverityChange: (s: string) => void;
   onOpenReportModal: () => void;
+  onMenuClick: () => void;
+  isSidebarOpen: boolean;
  fix/38-accessible-incident-feed
   resultAnnouncement: string;
 
@@ -36,6 +38,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   severityFilter,
   onSeverityChange,
   onOpenReportModal,
+  onMenuClick,
+  isSidebarOpen,
  fix/38-accessible-incident-feed
   resultAnnouncement
 
@@ -80,6 +84,14 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Title & Live System Status */}
       <div>
         <div className="flex items-center gap-2.5">
+         <button
+            type="button"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            aria-expanded={isSidebarOpen}
+            className="md:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-300">
+            <Menu className="w-5 h-5" />
+          </button>
           <h1 className="text-lg font-black text-slate-100 tracking-tight">
             Civic Intelligence Command Center
           </h1>
