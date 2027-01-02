@@ -320,7 +320,7 @@ const closeInspector = () => {
           id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           author: '@swoc_contributor',
           text,
-          timestamp: 'Just now'
+          timestamp: new Date().toISOString()
         };
         return {
           ...i,
@@ -344,7 +344,7 @@ const closeInspector = () => {
   };
   const handleAddComment = (id: string, text: string) =>
     applyMutation(api.comment(id, {
-      id: newId('comment'), author: '@swoc_contributor', text, timestamp: 'Just now',
+      id: newId('comment'), author: '@swoc_contributor', text, timestamp: new Date().toISOString(),
     }));
   const handleAddEvidenceUrl = (id: string, url: string) => applyMutation(api.evidence(id, url));
 
