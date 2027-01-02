@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
- feat/13-optional-fastapi-backend
-import { parseViewState, serializeViewState, TIMEFRAMES, parseLoadingViewState, reconcileLoadedView } from '../viewState';
-
-import { matchesTimeframe, parseViewState, serializeViewState, TIMEFRAMES } from '../viewState';
- main
+import { matchesTimeframe, parseViewState, serializeViewState, TIMEFRAMES, parseLoadingViewState, reconcileLoadedView } from '../viewState';
 import { MUMBAI_WARDS } from '../../data/seedIssues';
 
 const ids = ['issue-1', 'issue-2', 'issue special/?'];
@@ -89,8 +85,6 @@ describe('deep-linked view state', () => {
   });
 });
 
- feat/13-optional-fastapi-backend
-
 describe('initial API view reconciliation', () => {
   it('preserves changed filters and an explicitly selected incident', () => {
     const initial = parseLoadingViewState('', ids, true);
@@ -118,6 +112,7 @@ describe('initial API view reconciliation', () => {
     expect(reconcileLoadedView(initial, ['first-server']).issueId).toBe('first-server');
     expect(reconcileLoadedView(initial, []).issueId).toBeNull();
   });
+});
 
 describe('matchesTimeframe', () => {
   const now = Date.parse('2026-06-15T12:00:00.000Z');
@@ -152,5 +147,4 @@ describe('matchesTimeframe', () => {
       expect(matchesTimeframe(isoOffset(hour), timeframe, now)).toBe(false);
     }
   );
- main
 });

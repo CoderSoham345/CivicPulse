@@ -5,16 +5,11 @@ import { MUMBAI_WARDS } from '../data/seedIssues';
 import { findWardByCoordinates } from '../utils/geo';
 import { checkProximityDuplicate } from '../utils/proximity';
 import { compressPhoto, type CompressedPhoto } from '../utils/photoUpload';
-import type { ReportSaveResult } from '../utils/reportStorage';
 
 interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
- feat/15-photo-upload-preview
-  onAddIssue: (issue: Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments'>) => ReportSaveResult;
-
   onAddIssue: (issue: Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments' | 'assignedContributor'>) => Promise<boolean>;
- main
   existingIssues: CivicIssue[];
   isPickingLocation: boolean;
   setIsPickingLocation: (picking: boolean) => void;
@@ -95,11 +90,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   }, [lat, lng, category, existingIssues]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
- feat/15-photo-upload-preview
-
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
- main
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -114,18 +106,13 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         return;
       }
       if (e.key !== 'Tab') return;
- feat/15-photo-upload-preview
       const items = Array.from(dialog.querySelectorAll<HTMLElement>('button, input, select, textarea'))
         .filter(el => !el.matches(':disabled, [type=hidden], [tabindex="-1"]') && el.getClientRects().length > 0);
-      if (!items.length) return;
-
-      const items = dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)');
       if (items.length === 0) {
         e.preventDefault();
         dialog.focus();
         return;
       }
- main
       const first = items[0], last = items[items.length - 1];
       const active = document.activeElement;
       if (!dialog.contains(active) || (!e.shiftKey && active === last)) {
@@ -204,34 +191,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
- feat/15-photo-upload-preview
-    if (!title.trim() || !description.trim() || isCompressing) return;
-
-    setSubmitError('');
-    const result = onAddIssue({
-      title,
-      description,
-      category,
-      status: 'reported',
-      ward,
-      landmark: landmark.trim() || 'Mumbai Junction',
-      lat,
-      lng,
-      imageUrl: uploadedPhoto?.dataUrl || imageUrl || 'https://images.unsplash.com/photo-1515162305285-0293e4767cc2?auto=format&fit=crop&w=800&q=80',
-      reporter: reporter.trim() || '@swoc_contributor',
-      severity
-    });
-    if (result.ok === false) {
-      setSubmitError(result.error);
-      return;
-    }
-
-    if (savingRef.current || !title.trim() || !description.trim()) return;
+    if (savingRef.current || !title.trim() || !description.trim() || isCompressing) return;
     savingRef.current = true;
     setSaving(true);
     dialogRef.current?.focus();
     setSaveError(false);
- main
+    setSubmitError('');
 
     let saved = false;
     try {
@@ -244,7 +209,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         landmark: landmark.trim() || 'Mumbai Junction',
         lat,
         lng,
-        imageUrl: imageUrl || 'https://images.unsplash.com/photo-1515162305285-0293e4767cc2?auto=format&fit=crop&w=800&q=80',
+        imageUrl: uploadedPhoto?.dataUrl || imageUrl || 'https://images.unsplash.com/photo-1515162305285-0293e4767cc2?auto=format&fit=crop&w=800&q=80',
         reporter: reporter.trim() || '@swoc_contributor',
         severity
       });
@@ -363,7 +328,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </div>
 
             <div>
-feat/24-ward-geojson-choropleth
               <label className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                 <span>Mumbai Ward *</span>
                 {autoDetectedWard === ward && (
@@ -384,7 +348,9 @@ feat/24-ward-geojson-choropleth
                   <option key={w} value={w}>{w}</option>
                 ))}
               </select>
+            </div>
 
+            <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
                 Exact Landmark *
               </label>
@@ -396,7 +362,6 @@ feat/24-ward-geojson-choropleth
                 placeholder="e.g. Outside Platform 2 Exit or LBS Marg Junction"
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm focus:outline-none focus:border-cyan-500 transition"
               />
- main
             </div>
 
             <div>
@@ -450,8 +415,8 @@ feat/24-ward-geojson-choropleth
                   />
                 </div>
               </div>
+            </div>
 
- feat/15-photo-upload-preview
           {/* Photo Evidence: direct upload or existing URL/presets */}
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
@@ -556,96 +521,52 @@ feat/24-ward-geojson-choropleth
                   {img.name}
                 </button>
               ))}
-
-              {/* Proximity Warning */}
-              {proximityWarning && proximityWarning.hasNearby && (
-                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2.5 text-amber-300 text-xs animate-fadeIn">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block mb-0.5">Proximity Notice (~{proximityWarning.distance}m away)</span>
-                    A similar incident ("{proximityWarning.nearestTitle}") was already reported nearby. Consider upvoting it instead of creating a duplicate!
-                  </div>
-                </div>
-              )}
- main
             </div>
+          </div>
 
-            {/* Photo Evidence & Presets */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-purple-400" /> Photo Evidence URL
-              </label>
-              <input
-                type="url"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="Paste image URL or choose preset below..."
-                className="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs focus:outline-none focus:border-cyan-500 transition"
-              />
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                <span className="text-[11px] text-slate-500 self-center mr-1">Presets:</span>
-                {SAMPLE_IMAGES.map((img, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setImageUrl(img.url)}
-                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md text-[11px] border border-slate-700 transition"
-                  >
-                    {img.name}
-                  </button>
-                ))}
+          {/* Proximity Warning */}
+          {proximityWarning && proximityWarning.hasNearby && (
+            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2.5 text-amber-300 text-xs animate-fadeIn">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold block mb-0.5">Proximity Notice (~{proximityWarning.distance}m away)</span>
+                A similar incident ("{proximityWarning.nearestTitle}") was already reported nearby. Consider upvoting it instead of creating a duplicate!
               </div>
             </div>
+          )}
 
- feat/15-photo-upload-preview
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
+              Contributor Handle
+            </label>
+            <input
+              type="text"
+              value={reporter}
+              onChange={(e) => setReporter(e.target.value)}
+              placeholder="e.g. @swoc_dev"
+              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm focus:outline-none focus:border-cyan-500 transition"
+            />
+          </div>
+
           {submitError && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">{submitError}</p>}
+
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2.5 text-sm font-medium text-slate-400 hover:text-white transition"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={isCompressing}
+              disabled={saving || isCompressing}
               className="disabled:opacity-50 disabled:cursor-not-allowed px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4" /> Broadcast Incident
+              <CheckCircle2 className="w-4 h-4" /> {saving ? 'Saving incident…' : 'Broadcast Incident'}
             </button>
           </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                Contributor Handle
-              </label>
-              <input
-                type="text"
-                value={reporter}
-                onChange={(e) => setReporter(e.target.value)}
-                placeholder="e.g. @swoc_dev"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm focus:outline-none focus:border-cyan-500 transition"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-4 py-2.5 text-sm font-medium text-slate-400 hover:text-white transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit" disabled={saving}
-                className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/25 transition flex items-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4" /> {saving ? 'Saving incident…' : 'Broadcast Incident'}
-              </button>
-            </div>
           </fieldset>
- main
         </form>
       </div>
     </div>

@@ -1,13 +1,8 @@
 import React from 'react';
- feat/5-export-incidents
 import { CivicIssue, IssueCategory } from '../types/issue';
 import { ClipboardList, MapPin, ThumbsUp, ShieldCheck, Download } from 'lucide-react';
 import { downloadIssues } from '../utils/export';
-
-import { CivicIssue } from '../types/issue';
-import { ClipboardList, MapPin, ThumbsUp, ShieldCheck } from 'lucide-react';
 import { EmptyState } from './EmptyState';
- main
 
 interface IncidentFeedViewProps {
   issues: CivicIssue[];
