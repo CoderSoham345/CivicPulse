@@ -11,6 +11,7 @@ import { computeWardMetrics } from '../utils/wardMetrics';
 
 import { Construction, Waves, Lightbulb, Droplets, Trash2 } from 'lucide-react';
 import { nearbyIssues } from '../utils/proximity';
+import { formatIssueSummary } from '../utils/issueSummary';
 
 const categoryIcons = {
   pothole: Construction,
@@ -82,7 +83,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const [isSavingEvidence, setIsSavingEvidence] = useState(false);
   const [showDiscussion, setShowDiscussion] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [copyResult, setCopyResult] = useState<{ issueId: string; target: 'link' | 'coordinates'; copied: boolean } | null>(null);
+  const [copyResult, setCopyResult] = useState<{ issueId: string; target: 'link' | 'coordinates' | 'summary'; copied: boolean } | null>(null);
 
   // Reset image error state when selected issue changes
   useEffect(() => {
@@ -262,11 +263,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   const longitude = selectedIssue.lng.toFixed(5);
   const coordinates = `${latitude}, ${longitude}`;
 
-  const handleCopy = async (target: 'link' | 'coordinates') => {
+  const handleCopy = async (target: 'link' | 'coordinates' | 'summary') => {
     const issueId = selectedIssue.id;
     const text = target === 'coordinates'
       ? coordinates
-      : window.location.origin + window.location.pathname + '?issue=' + issueId;
+      : target === 'summary'
+        ? formatIssueSummary(selectedIssue)
+        : window.location.origin + window.location.pathname + '?issue=' + issueId;
     try {
       await navigator.clipboard.writeText(text);
       setCopyResult({ issueId, target, copied: true });
@@ -277,6 +280,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
   const feedback = copyResult?.issueId === selectedIssue.id ? copyResult : null;
   const shareMessage = feedback?.target === 'link' ? feedback : null;
+  const summaryMessage = feedback?.target === 'summary' ? feedback : null;
   const coordinateMessage = feedback?.target === 'coordinates' ? feedback : null;
 
   const stages: { status: IssueStatus; label: string }[] = [
@@ -325,10 +329,19 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
         <div className="print:hidden flex items-center gap-1 shrink-0">
           <span
             role="status"
-            className={`text-[10px] font-semibold ${shareMessage?.copied ? 'text-emerald-400' : 'text-rose-400'}`}
+            className={`text-[10px] font-semibold ${(summaryMessage ?? shareMessage)?.copied ? 'text-emerald-400' : 'text-rose-400'}`}
           >
             {shareMessage && (shareMessage.copied ? 'Link copied!' : 'Could not copy link')}
+            {summaryMessage && (summaryMessage.copied ? 'Copied!' : 'Could not copy summary')}
           </span>
+          <button
+            type="button"
+            onClick={() => handleCopy('summary')}
+            title="Copy issue summary"
+            className="px-2 py-1.5 text-[10px] font-semibold text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition"
+          >
+            Copy Summary
+          </button>
           <button
             type="button"
             onClick={() => handleCopy('link')}
