@@ -153,7 +153,7 @@ and upvotes across browser sessions, start the optional API from the repository 
 python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
@@ -192,3 +192,24 @@ npm run build
 ```
  main
  main
+
+---
+
+## 🤝 Good First Issues & Contributor Roadmap
+
+New to **WOCS**, **SWoC '27**, React, TypeScript, or Leaflet? Use the table below to pick an issue tier and directory that matches your experience.
+
+| Issue Tier | Recommended For | Key Directories | Typical Tasks |
+| :--- | :--- | :--- | :--- |
+| **`level 1`** | First-time contributors, docs, or HTML/CSS/basic TypeScript | `README.md`, `src/data/`, `src/components/` | Documentation updates, seed data additions (`seedIssues.ts`, `mumbaiWardsGeo.ts`), accessibility (`aria-*`) labels, empty/skeleton UI polish (`EmptyState.tsx`, `Skeleton.tsx`) |
+| **`level 2`** | Comfortable with React hooks, Tailwind CSS, and TypeScript | `src/components/`, `src/utils/`, `src/utils/__tests__/` | Filtering and UI features (`TopBar.tsx`, `DetailPanel.tsx`, `ReportModal.tsx`, `AnalyticsView.tsx`), utility helpers (`wardMetrics.ts`, `export.ts`, `proximity.ts`), and Vitest unit tests |
+| **`level 3`** | Experienced with Leaflet maps, state architecture, PWA, or FastAPI | `src/components/IssueMap.tsx`, `src/utils/`, `src/hooks/`, `backend/` | Spatial map layers, heatmap/routing logic (`geo.ts`, `heatmap.ts`, `mapTiles.ts`), offline/PWA caching (`registerServiceWorker.ts`), and SQLite API sync (`api.ts`, `backend/`) |
+
+### How to Claim an Issue & Open a PR
+
+1. **Pick an unassigned open issue** in [Issues](https://github.com/CoderSoham345/CivicPulse/issues) — check assignees, comments, and linked pull requests first so work isn't duplicated.
+2. **Comment `/claim`** on the issue with a short plan and your program name (**WOCS** or **SWoC '27**), then wait for assignment or maintainer confirmation before starting.
+3. **Create a focused branch** from `main`, run `npm run lint` and `npm run build` (plus `npm test` if you touched utilities or tests), and open a pull request using the repository template with `Closes #<issue-number>`.
+4. **Check PR label requirements:** Every program PR requires the program label and matching difficulty label — **`wocs` + `level X`** (e.g., `wocs` + `level 1`, `level 2`, or `level 3`, along with `SWOC27` for SWoC '27). Mention your program in the PR summary so maintainers can verify and apply the labels.
+
+For full local setup, commit prefixes, and PR checklist details, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
