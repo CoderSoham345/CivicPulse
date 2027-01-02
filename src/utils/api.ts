@@ -1,5 +1,28 @@
 import { INITIAL_ISSUES } from '../data/seedIssues';
-import type { CivicIssue, IssueComment, IssueStatus } from '../types/issue';
+import type { CivicIssue, IssueCategory, IssueComment, IssueSeverity, IssueStatus } from '../types/issue';
+
+export interface IssueQueryParams {
+  ward?: string;
+  category?: IssueCategory;
+  severity?: IssueSeverity;
+  status?: IssueStatus;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  issues: number;
+}
+
+export interface WardStat {
+  ward: string;
+  total: number;
+  resolved: number;
+  pending: number;
+  critical: number;
+}
 
 export const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
 export type ReportData = Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments' | 'assignedContributor'>;
@@ -181,6 +204,72 @@ export function createIssueApi(
     },
     evidence(id: string, imageUrl: string) {
       return mutate(path(id, 'evidence'), 'PATCH', { imageUrl }, () => update(id, i => ({ ...i, imageUrl })));
+    },
+    async query(params: IssueQueryParams = {}): Promise<CivicIssue[]> {
+      await load();
+      const search = new URLSearchParams();
+      if (params.ward && params.ward !== 'All Wards') search.set('ward', params.ward);
+      if (params.category) search.set('category', params.category);
+      if (params.severity) search.set('severity', params.severity);
+      if (params.status) search.set('status', params.status);
+      if (params.q?.trim()) search.set('q', params.q.trim());
+      if (params.limit !== undefined) search.set('limit', String(params.limit));
+      if (params.offset !== undefined && params.offset > 0) search.set('offset', String(params.offset));
+
+      if (mode === 'server') {
+        try {
+          const qs = search.toString();
+          const result = await request<CivicIssue[]>(qs ? `/issues?${qs}` : '/issues');
+          if (!Array.isArray(result)) throw new ApiError('Invalid issue list.');
+          return result;
+        } catch (error) {
+          if (!(error instanceof Unavailable)) throw error;
+          offline();
+        }
+      }
+
+      const qLower = params.q?.trim().toLowerCase();
+      let filtered = issues.filter(issue => {
+        if (params.ward && params.ward !== 'All Wards' && issue.ward !== params.ward) return false;
+        if (params.category && issue.category !== params.category) return false;
+        if (params.severity && issue.severity !== params.severity) return false;
+        if (params.status && issue.status !== params.status) return false;
+        if (qLower) {
+          const matchesText =
+            issue.title.toLowerCase().includes(qLower) ||
+            issue.description.toLowerCase().includes(qLower) ||
+            issue.landmark.toLowerCase().includes(qLower);
+          if (!matchesText) return false;
+        }
+        return true;
+      });
+      const offset = params.offset ?? 0;
+      if (offset > 0) filtered = filtered.slice(offset);
+      if (params.limit !== undefined) filtered = filtered.slice(0, params.limit);
+      return filtered;
+    },
+    async getById(id: string): Promise<CivicIssue | undefined> {
+      await load();
+      if (mode === 'server') {
+        try {
+          return await request<CivicIssue>('/issues/' + encodeURIComponent(id));
+        } catch (error) {
+          if (!(error instanceof Unavailable)) throw error;
+          offline();
+        }
+      }
+      return issues.find(issue => issue.id === id);
+    },
+    async health(): Promise<HealthResponse> {
+      if (mode === 'server') {
+        try {
+          return await request<HealthResponse>('/health');
+        } catch (error) {
+          if (!(error instanceof Unavailable)) throw error;
+          offline();
+        }
+      }
+      return { status: 'ok', issues: issues.length };
     },
   };
 }

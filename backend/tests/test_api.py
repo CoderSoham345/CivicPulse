@@ -128,3 +128,51 @@ def test_accepts_compressed_photo_data_url_within_192kib_and_rejects_oversized(c
     assert client.post("/issues", json={**report(), "id": "issue-huge", "imageUrl": oversized_data_url}).status_code == 422
     assert client.patch("/issues/issue-1/evidence", json={"imageUrl": oversized_data_url}).status_code == 422
 
+
+def test_health_and_single_issue(client):
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok", "issues": 12}
+
+    single = client.get("/issues/issue-1")
+    assert single.status_code == 200
+    assert single.json()["id"] == "issue-1"
+
+    assert client.get("/issues/does-not-exist").status_code == 404
+
+
+def test_query_filtering_and_pagination(client):
+    kurla = client.get("/issues", params={"ward": "L Ward (Kurla)"})
+    assert kurla.status_code == 200
+    assert len(kurla.json()) > 0
+    assert all(i["ward"] == "L Ward (Kurla)" for i in kurla.json())
+
+    potholes = client.get("/issues", params={"category": "pothole", "severity": "critical"})
+    assert potholes.status_code == 200
+    assert all(i["category"] == "pothole" and i["severity"] == "critical" for i in potholes.json())
+
+    search = client.get("/issues", params={"q": "Bhandup"})
+    assert search.status_code == 200
+    assert len(search.json()) >= 1
+    assert any("Bhandup" in i["title"] or "Bhandup" in i["landmark"] for i in search.json())
+
+    page1 = client.get("/issues", params={"limit": 3, "offset": 0}).json()
+    page2 = client.get("/issues", params={"limit": 3, "offset": 3}).json()
+    assert len(page1) == 3
+    assert len(page2) == 3
+    assert {i["id"] for i in page1}.isdisjoint({i["id"] for i in page2})
+
+    assert client.get("/issues", params={"limit": 0}).status_code == 422
+    assert client.get("/issues", params={"limit": 201}).status_code == 422
+    assert client.get("/issues", params={"offset": -1}).status_code == 422
+
+
+def test_ward_stats(client):
+    res = client.get("/stats/wards")
+    assert res.status_code == 200
+    stats = res.json()
+    assert len(stats) >= 5
+    assert sum(w["total"] for w in stats) == 12
+    for w in stats:
+        assert w["total"] == w["resolved"] + w["pending"]
+
