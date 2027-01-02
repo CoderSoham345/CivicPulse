@@ -28,6 +28,7 @@ export interface CivicIssue {
   assignedContributor?: string;
   severity: IssueSeverity;
   comments?: IssueComment[];
+  isUserCreated?: boolean;
 }
 
 export type SortOption = 'upvotes' | 'newest' | 'severity';

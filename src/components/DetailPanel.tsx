@@ -31,6 +31,7 @@ interface DetailPanelProps {
   onStatusChange: (id: string, newStatus: IssueStatus) => void;
   onAddComment: (issueId: string, text: string) => Promise<boolean>;
   onAddEvidenceUrl: (issueId: string, url: string) => Promise<boolean>;
+  onEditIssue?: (issue: CivicIssue) => void;
 }
 
 const STATUS_ICONS: Record<IssueStatus, React.ReactNode> = {
@@ -65,7 +66,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onUpvote,
   onStatusChange,
   onAddComment,
-  onAddEvidenceUrl
+  onAddEvidenceUrl,
+  onEditIssue
 }) => {
   const nearby = React.useMemo(
     () => selectedIssue ? nearbyIssues(selectedIssue, visibleIssues) : [],
@@ -344,6 +346,16 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           >
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
+          {selectedIssue.isUserCreated && onEditIssue && (
+            <button
+              type="button"
+              onClick={() => onEditIssue(selectedIssue)}
+              aria-label="Edit local report"
+              className="px-2.5 py-1.5 text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg hover:bg-cyan-500/20 transition"
+            >
+              Edit
+            </button>
+          )}
  feat/48-copy-ward-coordinates
           <button
             type="button"

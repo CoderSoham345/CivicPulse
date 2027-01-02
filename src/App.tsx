@@ -37,6 +37,7 @@ import { AuditPrView } from './components/AuditPrView';
 import { parseViewState, serializeViewState } from './utils/viewState';
  fix/43-multi-tab
 import { useIssues } from './utils/useIssues';
+import { updateLocalIssue } from './utils/issueStore';
 
 export default function App() {
   const { issues, updateIssues, saveFailed } = useIssues();
@@ -138,6 +139,7 @@ feat/8-viewport-clustering
   }, [activeTab]);
 
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
+  const [editingIssue, setEditingIssue] = useState<CivicIssue | null>(null);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
   const [pickedLocation, setPickedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -357,7 +359,8 @@ const closeInspector = () => {
       upvotes: 1,
       createdAt: new Date().toISOString(),
       assignedContributor: 'SWoC Contributor Pool',
-      comments: []
+      comments: [],
+      isUserCreated: true
     };
  fix/43-multi-tab
     updateIssues(prev => [newIssue, ...prev]);
@@ -372,9 +375,23 @@ const closeInspector = () => {
     setActiveTab('map');
     return result;
 
+  const handleUpdateIssue = (
+    id: string,
+    patch: Partial<Pick<CivicIssue, 'title' | 'description' | 'category' | 'ward' | 'landmark' | 'severity' | 'lat' | 'lng' | 'imageUrl' | 'reporter'>>
+  ) => {
+    updateIssues(prev => updateLocalIssue(prev, id, patch));
+    setEditingIssue(null);
+  };
+
+  const handleEditIssue = (issue: CivicIssue) => {
+    if (!issue.isUserCreated) return;
+    setEditingIssue(issue);
+    setIsReportModalOpen(true);
+  };
+
   const handleAddIssue = async (issueData: Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments' | 'assignedContributor'>) => {
     const id = newId('issue');
-    if (!await applyMutation(api.create({ ...issueData, id }))) return false;
+    if (!await applyMutation(api.create({ ...issueData, id, isUserCreated: true }))) return false;
     setSelectedIssueId(id);
     setActiveTab('map');
     return true;
@@ -525,6 +542,7 @@ const closeInspector = () => {
                     onStatusChange={handleStatusChange}
                     onAddComment={handleAddComment}
                     onAddEvidenceUrl={handleAddEvidenceUrl}
+                    onEditIssue={handleEditIssue}
                   />
                 </div>
               </div>
@@ -591,8 +609,10 @@ const closeInspector = () => {
       {/* Report Modal */}
       <ReportModal
         isOpen={isReportModalOpen}
-        onClose={() => setIsReportModalOpen(false)}
+        onClose={() => { setIsReportModalOpen(false); setEditingIssue(null); }}
         onAddIssue={handleAddIssue}
+        editingIssue={editingIssue}
+        onUpdateIssue={handleUpdateIssue}
         existingIssues={issues}
         isPickingLocation={isPickingLocation}
         setIsPickingLocation={setIsPickingLocation}
