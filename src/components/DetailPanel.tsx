@@ -97,6 +97,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
  fix/52-error-boundary
 
+ fix/main-merge-leftovers
+
  feat/pwa-offline-support
 
  fix/38-accessible-incident-feed
@@ -113,6 +115,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   }, [selectedIssue?.id]);
  main
 
+ main
  main
  main
  main
@@ -139,6 +142,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+ fix/main-merge-leftovers
+
  fix/52-error-boundary
 
  feat/48-copy-ward-coordinates
@@ -149,6 +154,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
 
   // Escape is handled centrally by App so dialogs take precedence.
+ main
  main
  main
  main
@@ -361,6 +367,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+ fix/main-merge-leftovers
+
 
  fix/38-accessible-incident-feed
         </div>
@@ -389,6 +397,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
  main
  main
 
+ main
  main
       </div>
 
