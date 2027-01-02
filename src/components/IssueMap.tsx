@@ -2,27 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
- fix/location-picker
-import { Radio, Layers, Flame, MapPin } from 'lucide-react';
-import { createDarkTileLayer, DARK_TILE_URL, MAP_API_KEY, MUMBAI_CENTER } from '../utils/mapTiles';
-
- feat/pwa-offline-support
-import { Radio, Layers, Flame, MapPin, WifiOff } from 'lucide-react';
-
-import { Radio, Layers, Flame, MapPin, Map as MapIcon } from 'lucide-react';
- main
- main
+import { Radio, Layers, Flame, MapPin, WifiOff, Crosshair, Map as MapIcon } from 'lucide-react';
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
- feat/24-ward-geojson-choropleth
 import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../utils/sanitize';
 import { MUMBAI_WARDS_GEOJSON, WardFeatureProperties } from '../data/mumbaiWardsGeo';
 import { computeWardMetrics, getWardChoroplethColor } from '../utils/wardMetrics';
-
-import { buildIssuePopupHtml, buildIssueTooltipHtml } from '../utils/sanitize';
 import { EmptyState } from './EmptyState';
-
 import { groupNearby, type ViewportBounds } from '../utils/viewport';
- main
+import { formatAccuracy, getGeolocationErrorMessage } from '../utils/geolocation';
 
 interface IssueMapProps {
   issues: CivicIssue[];
@@ -34,26 +21,19 @@ interface IssueMapProps {
   selectedCategoryFilter: CategoryFilter;
   onCategoryChange: (category: CategoryFilter) => void;
   onSelectIssue: (issue: CivicIssue) => void;
+  isPickingLocation: boolean;
+  onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
- feat/pwa-offline-support
   isOnline?: boolean;
-
- feat/8-viewport-clustering
   viewportBounds: ViewportBounds | null;
   onSearchArea: (bounds: ViewportBounds | null) => void;
-
- feat/5-export-incidents
-  selectedCategoryFilter: IssueCategory | 'all';
-  onCategoryChange: (category: IssueCategory | 'all') => void;
-
   onResetFilters: () => void;
- main
- main
- main
 }
 
 const matchesCategory = (issue: CivicIssue, filter: CategoryFilter) =>
   filter === 'all' || issue.category === filter;
+
+const MUMBAI_CENTER: [number, number] = [19.1136, 72.9062];
 
 const CATEGORY_COLORS: Record<string, string> = {
   pothole: '#f59e0b',     // Amber
@@ -73,27 +53,13 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   selectedCategoryFilter,
   onCategoryChange,
   onSelectIssue,
- fix/location-picker
-  pickedLocation
-
   isPickingLocation,
   onPickLocation,
   pickedLocation,
- feat/pwa-offline-support
-  isOnline = true
-
- feat/8-viewport-clustering
+  isOnline = true,
   viewportBounds,
-  onSearchArea
- feat/5-export-incidents
-  selectedCategoryFilter,
-  onCategoryChange
-
+  onSearchArea,
   onResetFilters
- main
- main
- main
- main
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -102,6 +68,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const wardGeoLayerRef = useRef<L.GeoJSON<WardFeatureProperties> | null>(null);
   const heatmapLayerRef = useRef<WeightedHeatmapLayer | null>(null);
   const pickedMarkerRef = useRef<L.Marker | null>(null);
+  const userLocationLayerRef = useRef<L.LayerGroup | null>(null);
   const tileFallbackAttemptedRef = useRef(false);
   const isOnlineRef = useRef(isOnline);
   const wasOfflineRef = useRef(!isOnline);
@@ -112,13 +79,17 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const initialBounds = useRef(viewportBounds);
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite'>('dark');
   const [displayMode, setDisplayMode] = useState<'pins' | 'heatmap' | 'both'>('both');
- feat/pwa-offline-support
   const [tilesUnavailable, setTilesUnavailable] = useState(false);
-
   const [showWardChoropleth, setShowWardChoropleth] = useState<boolean>(true);
- main
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationToast, setLocationToast] = useState<string | null>(null);
 
- fix/location-picker
+  // Auto-dismiss the location toast; it never blocks the map.
+  useEffect(() => {
+    if (!locationToast) return;
+    const timer = window.setTimeout(() => setLocationToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [locationToast]);
 
   const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
   const getTileUrl = (style: 'dark' | 'satellite') =>
@@ -126,7 +97,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
       : `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
 
- main
   // Initialize Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -137,9 +107,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       zoom: 12,
       zoomControl: false
     });
-
- fix/location-picker
-    const tileLayer = createDarkTileLayer();
 
     // Primary MapTiler dark vector tile with single graceful CARTO fallback
     const tileUrl = getTileUrl('dark');
@@ -168,7 +135,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       setTilesUnavailable(true);
     });
 
- main
     tileLayer.addTo(map);
     tileLayerRef.current = tileLayer;
 
@@ -192,6 +158,8 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     mapInstanceRef.current = map;
 
     return () => {
+      userLocationLayerRef.current?.remove();
+      userLocationLayerRef.current = null;
       wardGeoLayerRef.current?.remove();
       wardGeoLayerRef.current = null;
       map.remove();
@@ -199,7 +167,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       tileLayerRef.current = null;
       activeTileUrlRef.current = null;
     };
-  }, []);
+  }, [apiKey]);
 
   // Synchronize base map style and connectivity state without duplicate setUrl() calls
   useEffect(() => {
@@ -212,10 +180,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     const tileLayer = tileLayerRef.current;
     if (!tileLayer) return;
-
- fix/location-picker
-    if (mapStyle === 'satellite') {
-      tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${MAP_API_KEY}`);
 
     const reconnecting = wasOfflineRef.current;
     wasOfflineRef.current = false;
@@ -246,11 +210,10 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     if (isPickingLocation) {
       map.getContainer().style.cursor = 'crosshair';
- main
     } else {
-      tileLayer.setUrl(DARK_TILE_URL);
+      map.getContainer().style.cursor = '';
     }
-  }, [mapStyle]);
+  }, [isPickingLocation, onPickLocation]);
 
   // Handle picked marker preview
   useEffect(() => {
@@ -449,6 +412,56 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     map.setView([focusLat, focusLng], Math.max(map.getZoom(), 14), { animate: false });
   }, [focusSelectedIssue, focusId, focusLat, focusLng]);
 
+  // "Locate Me": jump to the user's current position with an accuracy circle.
+  const handleLocateMe = () => {
+    const map = mapInstanceRef.current;
+    if (!map || isLocating) return;
+    if (!('geolocation' in navigator)) {
+      setLocationToast('Location is not supported by this browser, so I cannot centre the map on you.');
+      return;
+    }
+    setIsLocating(true);
+    setLocationToast(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        const { latitude, longitude, accuracy } = position.coords;
+        userLocationLayerRef.current?.remove();
+        const layer = L.layerGroup();
+        L.circle([latitude, longitude], {
+          radius: accuracy,
+          color: '#38bdf8',
+          weight: 1,
+          opacity: 0.7,
+          fillColor: '#38bdf8',
+          fillOpacity: 0.15,
+          interactive: false
+        }).addTo(layer);
+        L.circleMarker([latitude, longitude], {
+          radius: 8,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#2563eb',
+          fillOpacity: 0.9
+        })
+          .bindTooltip(`Your location (${formatAccuracy(accuracy)})`, { direction: 'top', offset: [0, -6] })
+          .addTo(layer);
+        layer.addTo(map);
+        userLocationLayerRef.current = layer;
+        map.flyTo([latitude, longitude], Math.max(map.getZoom(), 15), { duration: 1.2 });
+      },
+      (error) => {
+        setIsLocating(false);
+        setLocationToast(getGeolocationErrorMessage(error.code));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const handleResetToMumbai = () => {
+    mapInstanceRef.current?.flyTo(MUMBAI_CENTER, 12, { duration: 1.2 });
+  };
+
   const categoryCounts = {
     all: issues.length,
     pothole: issues.filter(i => i.category === 'pothole').length,
@@ -546,11 +559,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             <button
               key={cat.key}
               aria-pressed={isActive}
- feat/5-export-incidents
-              onClick={() => onCategoryChange(cat.key as IssueCategory | 'all')}
-
               onClick={() => onCategoryChange(cat.key)}
- main
               className={`px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition border flex items-center gap-1.5 ${
                 isActive
                   ? 'bg-cyan-600 text-white border-cyan-400 shadow-md shadow-cyan-600/30'
@@ -569,10 +578,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       {/* Leaflet Map Canvas */}
       <div className="relative flex-1 w-full bg-slate-950">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
- fix/location-picker
 
-
- feat/pwa-offline-support
         {(!isOnline || tilesUnavailable) && (
           <div
             role="status"
@@ -592,7 +598,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
         )}
 
 
- feat/8-viewport-clustering
         {!isPickingLocation && (areaChanged || viewportBounds) && (
           <div className="absolute top-3 left-3 right-12 z-30 flex flex-wrap items-center gap-2 pointer-events-none">
             {areaChanged && (
@@ -618,16 +623,50 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           onReset={onResetFilters}
           className="absolute inset-0 z-20 flex items-center p-4 pointer-events-none"
         />
- main
-
- main
+        {/* Floating locate / reset controls */}
+        <div className="absolute bottom-10 right-4 z-30 flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={isLocating}
+            aria-label="Locate me: centre the map on my current location"
+            className="inline-flex items-center gap-1.5 bg-slate-950/90 backdrop-blur-md hover:bg-slate-800 disabled:opacity-60 disabled:cursor-wait text-cyan-200 text-xs font-bold px-3 py-2 rounded-xl shadow-2xl border border-cyan-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <Crosshair className={`w-4 h-4 ${isLocating ? 'animate-spin' : ''}`} />
+            {isLocating ? 'Locating…' : 'Locate Me'}
+          </button>
+          <button
+            type="button"
+            onClick={handleResetToMumbai}
+            aria-label="Reset to Mumbai Center"
+            className="inline-flex items-center gap-1.5 bg-slate-950/90 backdrop-blur-md hover:bg-slate-800 text-slate-300 text-[11px] font-semibold px-3 py-1.5 rounded-xl shadow-2xl border border-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            Reset to Mumbai Center
+          </button>
+        </div>
+        {locationToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-sm bg-slate-950/95 backdrop-blur-md border border-amber-500/40 text-amber-100 px-3.5 py-2.5 rounded-xl shadow-2xl text-[11px] flex items-start gap-2"
+          >
+            <p className="flex-1 leading-snug">{locationToast}</p>
+            <button
+              type="button"
+              onClick={() => setLocationToast(null)}
+              aria-label="Dismiss location message"
+              className="shrink-0 text-amber-300 hover:text-white font-bold px-1"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {isPickingLocation && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-35 bg-cyan-600/95 backdrop-blur-md text-white px-5 py-2.5 rounded-full shadow-2xl border border-cyan-300/50 text-xs font-bold flex items-center gap-2 animate-pulse">
             <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
             Click anywhere on the Mumbai map to place your incident pin
           </div>
         )}
- main
       </div>
 
       {/* Bottom Live Ticker Strip */}
@@ -642,11 +681,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           {isOnline ? 'Live Ticker' : 'Local Data'}
         </span>
         <span className="truncate text-slate-300">
- feat/8-viewport-clustering
           {issues.length ? '• Recent Incident: ' + issues[0].title + ' reported at ' + issues[0].ward + ' (' + issues[0].landmark + ')' : 'No incidents match the filters.'} • SWoC Contributor branch active.
-
-          • {issues[0] ? `Recent Incident: ${issues[0].title} reported at ${issues[0].ward} (${issues[0].landmark})` : 'No recent incidents'} • SWoC Contributor branch active.
- main
         </span>
       </div>
     </div>
