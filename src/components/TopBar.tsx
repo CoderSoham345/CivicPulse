@@ -18,6 +18,8 @@ interface TopBarProps {
   onTimeframeChange: (t: Timeframe) => void;
   severityFilter: string;
   onSeverityChange: (s: string) => void;
+  monsoonMode: boolean;
+  onMonsoonModeChange: (enabled: boolean) => void;
   onOpenReportModal: () => void;
  fix/38-accessible-incident-feed
   resultAnnouncement: string;
@@ -35,6 +37,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onTimeframeChange,
   severityFilter,
   onSeverityChange,
+  monsoonMode,
+  onMonsoonModeChange,
   onOpenReportModal,
  fix/38-accessible-incident-feed
   resultAnnouncement
@@ -190,15 +194,28 @@ export const TopBar: React.FC<TopBarProps> = ({
           </select>
         </div>
 
+        <button
+          type="button"
+          aria-pressed={monsoonMode}
+          onClick={() => onMonsoonModeChange(!monsoonMode)}
+          title="Show high and critical waterlogging and drainage incidents"
+          className={`rounded-full border px-3 py-2 text-xs font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${monsoonMode
+            ? 'border-cyan-400 bg-cyan-400/20 text-cyan-200'
+            : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-slate-100'}`}
+        >
+          Monsoon Mode
+        </button>
+
         {/* Severity Filter */}
         <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
           <AlertCircle className="w-3.5 h-3.5 text-rose-400 mr-2 shrink-0" />
           <select
             aria-label="Filter by severity"
-            value={severityFilter}
+            value={monsoonMode ? 'monsoon' : severityFilter}
             onChange={(e) => onSeverityChange(e.target.value)}
             className="bg-transparent focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 cursor-pointer text-slate-200"
           >
+            {monsoonMode && <option value="monsoon" disabled>High / Critical</option>}
             <option value="All">Severity: All</option>
             <option value="critical">Critical</option>
             <option value="high">High</option>
