@@ -8,11 +8,14 @@ import { CivicIssue, IssueCategory, IssueStatus } from './types/issue';
 import React, { useState, useEffect, useTransition, useRef } from 'react';
  main
 import { CivicIssue, IssueStatus } from './types/issue';
+ fix/43-multi-tab
+
  feat/13-optional-fastapi-backend
 import { createIssueApi, newId } from './utils/api';
 
  main
 import { INITIAL_ISSUES } from './data/seedIssues';
+ main
  main
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -28,6 +31,12 @@ import { DispatchKanbanView } from './components/DispatchKanbanView';
 import { AuditPrView } from './components/AuditPrView';
  feat/15-photo-upload-preview
 import { parseViewState, serializeViewState } from './utils/viewState';
+ fix/43-multi-tab
+import { useIssues } from './utils/useIssues';
+
+export default function App() {
+  const { issues, updateIssues, saveFailed } = useIssues();
+
  feat/pwa-offline-support
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 
@@ -50,6 +59,7 @@ export default function App() {
   const [issues, setIssues] = useState(api.snapshot);
   const [mode, setMode] = useState(api.mode);
   const [apiError, setApiError] = useState('');
+ main
 
   const isOnline = useOnlineStatus();
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -89,6 +99,8 @@ feat/8-viewport-clustering
     setActiveTab('feed');
   };
 
+ fix/43-multi-tab
+
   useEffect(() => {
     if (activeTab === 'feed' && shouldFocusFeedRef.current) {
       shouldFocusFeedRef.current = false;
@@ -100,6 +112,7 @@ feat/8-viewport-clustering
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
   const [pickedLocation, setPickedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
+ main
   useEffect(() => {
     let active = true;
     api.load().then(result => {
@@ -259,23 +272,23 @@ const closeInspector = () => {
 
  main
   const handleUpvote = (id: string) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, upvotes: i.upvotes + 1 } : i))
     );
   };
 
   const handleStatusChange = (id: string, newStatus: IssueStatus) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, status: newStatus } : i))
     );
   };
 
   const handleAddComment = (issueId: string, text: string) => {
-    setIssues(prev =>
+    updateIssues(prev =>
       prev.map(i => {
         if (i.id !== issueId) return i;
         const newComment = {
-          id: `comment-${Date.now()}`,
+          id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           author: '@swoc_contributor',
           text,
           timestamp: 'Just now'
@@ -289,9 +302,16 @@ const closeInspector = () => {
  main
   };
 
+ fix/43-multi-tab
+  const handleAddEvidenceUrl = (issueId: string, url: string) => {
+    updateIssues(prev =>
+      prev.map(i => (i.id === issueId ? { ...i, imageUrl: url } : i))
+    );
+
   const handleUpvote = (id: string) => { void applyMutation(api.upvote(id)); };
   const handleStatusChange = (id: string, status: IssueStatus) => {
     void applyMutation(api.status(id, status));
+ main
   };
   const handleAddComment = (id: string, text: string) =>
     applyMutation(api.comment(id, {
@@ -301,7 +321,7 @@ const closeInspector = () => {
 
  feat/15-photo-upload-preview
   const handleAddIssue = (issueData: Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments'>) => {
-    const newId = `issue-${Date.now()}`;
+    const newId = `issue-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const newIssue: CivicIssue = {
       ...issueData,
       id: newId,
@@ -310,11 +330,15 @@ const closeInspector = () => {
       assignedContributor: 'SWoC Contributor Pool',
       comments: []
     };
+ fix/43-multi-tab
+    updateIssues(prev => [newIssue, ...prev]);
+
     const nextIssues = [newIssue, ...issues];
     const result = persistReport(nextIssues, STORAGE_KEY);
     if (result.ok === false) return result;
 
     setIssues(nextIssues);
+ main
     setSelectedIssueId(newId);
     setActiveTab('map');
     return result;
@@ -404,6 +428,12 @@ const closeInspector = () => {
           isOnline={isOnline}
  main
         />
+
+        {saveFailed && (
+          <p role="alert" className="mx-6 mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600">
+            Your latest change could not be saved in this browser. It will be lost if you close or reload this tab.
+          </p>
+        )}
 
         {/* Dynamic View Body */}
         <div className="flex-1 p-6 space-y-6 overflow-y-auto">
