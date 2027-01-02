@@ -593,6 +593,12 @@ const closeInspector = () => {
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         onAddIssue={handleAddIssue}
+        onJumpToSimilarIssue={(issue) => {
+          handleUpvote(issue.id);
+          selectIssue(issue);
+          setActiveTab('map');
+          setIsReportModalOpen(false);
+        }}
         existingIssues={issues}
         isPickingLocation={isPickingLocation}
         setIsPickingLocation={setIsPickingLocation}
