@@ -56,7 +56,111 @@ git clone [https://github.com/CoderSoham345/CivicPulse.git](https://github.com/C
 cd CivicPulse
 
 # 2. Install dependencies
-npm install
+npm install --legacy-peer-deps
 
 # 3. Start the development server
 npm run dev
+```
+
+ feat/pwa-offline-support
+---
+
+## 📱 Progressive Web App (PWA) & Offline Support
+
+CivicPulse can be installed on desktop and mobile devices and continues to work with locally stored incident data when offline.
+
+### Installing CivicPulse
+
+- **Chrome / Edge (Desktop):** Open the deployed app (or production preview), click the **Install CivicPulse** icon in the address bar (or menu → *Save and share* / *Apps* → *Install this site as an app*).
+- **Android (Chrome):** Open the menu (`⋮`) and tap **Install app** or **Add to Home screen**.
+- **iOS (Safari):** Tap **Share** → **Add to Home Screen**.
+
+### Offline Functionality
+
+- All civic issue reports, upvotes, resolution statuses, and discussion comments are persisted in `localStorage` (`civicpulse_mumbai_command_center_v3`).
+- After the first visit to a production build, the app shell (HTML, JavaScript, bundled Leaflet CSS, icons, and manifest) is served from the service worker cache so refreshing the page offline—including deep-linked URLs like `/?issue=issue-1`—loads without a blank screen.
+- Creating new reports, upvoting, updating statuses, adding comments, filtering, and switching between views continue to work offline against local storage.
+- The **TopBar** displays real-time browser connectivity status (`ONLINE • 24 WARDS` vs. `OFFLINE MODE • LOCAL DATA`).
+
+### Service Worker & Caching Overview
+
+- Implemented in [`public/sw.js`](public/sw.js) and registered in production builds only via [`src/utils/registerServiceWorker.ts`](src/utils/registerServiceWorker.ts).
+- At build time, the `inject-sw-precache` Vite plugin in [`vite.config.ts`](vite.config.ts) injects the exact hashed `dist/` asset list and a SHA-256 cache version hash into `dist/sw.js`.
+- **Navigation requests:** Network-first with cached `/index.html` fallback.
+- **Same-origin static assets:** Cache-first with runtime cache fill.
+- **Cross-origin requests:** Intentionally bypassed—third-party resources such as MapTiler/CARTO map tiles and Unsplash photos are not aggressively cached.
+
+### Known Limitations
+
+- **Live map tiles:** MapTiler and CARTO basemap tiles require an active internet connection. When offline (or if external tile providers are unreachable), the map displays a non-blocking offline notice while keeping incident pins, heatmap density, popups, tooltips, and location picking usable.
+- **Remote evidence photos:** External image URLs (such as Unsplash presets) may fail to load offline; the inspector falls back cleanly to its built-in placeholder card.
+- **Local-only persistence:** Offline changes are stored locally in the browser and are not automatically synchronized to a remote server.
+
+### Testing PWA & Offline Mode
+
+The service worker is registered **only in production builds** (`import.meta.env.PROD`), not during `npm run dev`.
+
+```bash
+# Typecheck, run tests, and build production bundle
+npm run lint
+npm test
+npm run build
+
+# Serve the production build locally
+npm run preview
+```
+
+Open the preview URL in Chrome/Edge DevTools:
+1. Check **Application → Manifest** to verify metadata and icons.
+2. Check **Application → Service Workers** to confirm `/sw.js` is active and running.
+3. Check **Application → Cache Storage** to inspect `civicpulse-precache-*`.
+4. Switch **Network → Offline** (or check *Offline* in Service Workers), refresh the page, verify the TopBar shows `OFFLINE MODE • LOCAL DATA`, and confirm local reports remain viewable and editable.
+
+### Optional SQLite backend
+
+The frontend works without Python or any API key. To share incidents, status changes
+and upvotes across browser sessions, start the optional API from the repository root
+(Python 3.10+):
+
+```bash
+python -m venv .venv
+# macOS/Linux:
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Set `VITE_API_URL=http://localhost:8000` in a frontend `.env.local` file and restart
+Vite. The API initializes SQLite with the same demo incidents as the frontend.
+Data survives API restarts in `backend/civicpulse.sqlite3` (override with
+`CIVICPULSE_DB`). To allow another frontend origin, set `CIVICPULSE_ORIGINS` to
+a comma-separated list of allowed origins before launching the API.
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /issues | List persisted incidents |
+| POST /issues | Create incident (client supplies unique ID) |
+| PATCH /issues/{id}/status | Update status |
+| POST /issues/{id}/upvote | Upvote once per browser identifier |
+| POST /issues/{id}/comments | Add a comment |
+| PATCH /issues/{id}/evidence | Update evidence URL |
+
+A network failure or four-second timeout switches the session to browser-only
+storage, with an onscreen notice. HTTP errors are shown instead of silently
+saving rejected writes. Reload to reconnect; offline edits are not automatically
+uploaded or reconciled, and a timed-out write may already have reached the server.
+The original local-only store remains separate from configured-backend offline
+storage. Browser identifiers prevent accidental duplicate votes, not abuse:
+this is an unauthenticated development/demo API, not a production civic service.
+
+Run backend and frontend tests:
+
+```bash
+python -m pip install -r backend/requirements-dev.txt
+python -m pytest backend/tests -q
+npm test
+npm run lint
+npm run build
+```
+ main
