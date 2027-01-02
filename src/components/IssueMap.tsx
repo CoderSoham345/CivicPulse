@@ -120,7 +120,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
  fix/location-picker
 
-  const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
+  const apiKey = MAP_API_KEY;
   const getTileUrl = (style: 'dark' | 'satellite') =>
     style === 'satellite'
       ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
@@ -446,7 +446,9 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !focusSelectedIssue || !focusId || focusLat === undefined || focusLng === undefined) return;
-    map.setView([focusLat, focusLng], Math.max(map.getZoom(), 14), { animate: false });
+    map.setView([focusLat, focusLng], Math.max(map.getZoom(), 14), {
+      animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
   }, [focusSelectedIssue, focusId, focusLat, focusLng]);
 
   const categoryCounts = {

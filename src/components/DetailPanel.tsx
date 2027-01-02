@@ -9,7 +9,20 @@ import { CivicIssue, IssueStatus } from '../types/issue';
 import { InspectorSkeleton } from './Skeleton';
 import { computeWardMetrics } from '../utils/wardMetrics';
 
+import { Construction, Waves, Lightbulb, Droplets, Trash2 } from 'lucide-react';
+import { nearbyIssues } from '../utils/proximity';
+
+const categoryIcons = {
+  pothole: Construction,
+  waterlogging: Waves,
+  streetlight: Lightbulb,
+  drainage: Droplets,
+  garbage: Trash2,
+};
+
 interface DetailPanelProps {
+  visibleIssues: CivicIssue[];
+  onSelectNearby: (issue: CivicIssue) => void;
   selectedIssue: CivicIssue | null;
   issues?: CivicIssue[];
   isLoading?: boolean;
@@ -44,6 +57,8 @@ function formatReportedDate(createdAt: string): string {
 
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   selectedIssue,
+  visibleIssues,
+  onSelectNearby,
   issues = [],
   isLoading = false,
   onClose,
@@ -52,6 +67,10 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onAddComment,
   onAddEvidenceUrl
 }) => {
+  const nearby = React.useMemo(
+    () => selectedIssue ? nearbyIssues(selectedIssue, visibleIssues) : [],
+    [selectedIssue, visibleIssues]
+  );
   const [newComment, setNewComment] = useState('');
   const commentRevision = useRef(0);
   const savingComment = useRef(false);
@@ -291,7 +310,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               {STATUS_ICONS[selectedIssue.status]} {selectedIssue.status.replace('_', ' ')}
             </span>
           </div>
-          <h3 className="text-sm font-black text-slate-100 leading-snug">
+          <h3 aria-live="polite" className="text-sm font-black text-slate-100 leading-snug">
             {selectedIssue.title}
           </h3>
           <div className="hidden print:flex flex-wrap gap-x-6 gap-y-1 text-xs pt-1">
@@ -428,6 +447,28 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       <p className="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
         {selectedIssue.description}
       </p>
+
+      {nearby.length > 0 && (
+        <section aria-label="Nearby issues within 500m" className="space-y-1 print:hidden">
+          <h4 className="text-xs font-bold text-slate-300">Nearby issues within 500m</h4>
+          {nearby.map(({ issue, meters }) => {
+            const Icon = categoryIcons[issue.category];
+            return (
+              <button
+                key={issue.id}
+                type="button"
+                onClick={() => onSelectNearby(issue)}
+                className="flex w-full items-center gap-2 rounded-lg bg-slate-900 px-2 py-2 text-left text-xs hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-cyan-400"
+              >
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-cyan-400" />
+                <span className="sr-only">{issue.category}: </span>
+                <span className="flex-1 truncate">{issue.title}</span>
+                <span className="shrink-0 text-slate-300">{Math.round(meters)}m away</span>
+              </button>
+            );
+          })}
+        </section>
+      )}
 
       {/* Upvote Severity Bar & Button */}
       <div className="flex items-center justify-between p-3.5 bg-slate-950/90 rounded-2xl border border-slate-800 shadow-lg">

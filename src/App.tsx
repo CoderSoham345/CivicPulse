@@ -515,6 +515,8 @@ const closeInspector = () => {
 
                 <div className="lg:col-span-4">
                   <DetailPanel
+                    visibleIssues={categoryIssues}
+                    onSelectNearby={issue => startInspectorTransition(() => setSelectedIssueId(issue.id))}
                     selectedIssue={selectedIssue}
                     issues={issues}
                     isLoading={isInitialLoading || isInspectorPending}
