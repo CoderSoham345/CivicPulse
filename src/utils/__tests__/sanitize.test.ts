@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CivicIssue } from '../../types/issue';
-import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../sanitize';
+import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml, sanitizeImageUrl } from '../sanitize';
 
 const makeIssue = (overrides: Partial<CivicIssue> = {}): CivicIssue => ({
   id: 'issue-test-1',
@@ -53,5 +53,29 @@ describe('buildIssueTooltipHtml', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('12 ▲ • HIGH');
+  });
+});
+
+describe('sanitizeImageUrl', () => {
+  it('accepts valid http(s) URLs and bounded base64 raster data URLs', () => {
+    expect(sanitizeImageUrl('https://example.com/photo.jpg')).toBe('https://example.com/photo.jpg');
+    expect(sanitizeImageUrl('  http://localhost:3000/img.png  ')).toBe('http://localhost:3000/img.png');
+    const dataUrl = 'data:image/jpeg;base64,' + btoa('hello-jpeg');
+    expect(sanitizeImageUrl(dataUrl)).toBe(dataUrl);
+  });
+
+  it('rejects dangerous schemes, SVG data URLs, malformed base64, and oversized payloads', () => {
+    expect(sanitizeImageUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeImageUrl('JAVASCRIPT:alert(1)')).toBeNull();
+    expect(sanitizeImageUrl('vbscript:msgbox(1)')).toBeNull();
+    expect(sanitizeImageUrl('file:///etc/passwd')).toBeNull();
+    expect(sanitizeImageUrl('data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==')).toBeNull();
+    expect(sanitizeImageUrl('data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+')).toBeNull();
+    expect(sanitizeImageUrl('data:image/jpeg;base64,not-valid!')).toBeNull();
+    expect(sanitizeImageUrl('https://example.com/a\nb.png')).toBeNull();
+    expect(sanitizeImageUrl('https://example.com/' + 'a'.repeat(2100))).toBeNull();
+    expect(sanitizeImageUrl('data:image/jpeg;base64,' + 'A'.repeat(262_200))).toBeNull();
+    expect(sanitizeImageUrl('')).toBeNull();
+    expect(sanitizeImageUrl(undefined)).toBeNull();
   });
 });
