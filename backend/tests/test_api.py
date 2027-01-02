@@ -88,3 +88,14 @@ def test_cors(client):
                                            "Access-Control-Request-Method": "POST"})
     assert res.status_code == 200
     assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_resolution_time_tracks_status_transitions(tmp_path):
+    with TestClient(create_app(tmp_path / "issues.sqlite3")) as client:
+        client.post("/issues", json=report())
+        path = "/issues/issue-test/status"
+        resolved = client.patch(path, json={"status": "resolved"}).json()
+        again = client.patch(path, json={"status": "resolved"}).json()
+        assert resolved["resolvedAt"] == again["resolvedAt"]
+        reopened = client.patch(path, json={"status": "verified"}).json()
+        assert "resolvedAt" not in reopened

@@ -1,4 +1,5 @@
 import React from 'react';
+import { IssueTrendChart } from './IssueTrendChart';
 import { CivicIssue } from '../types/issue';
 import { BarChart3 } from 'lucide-react';
 import { computeWardMetrics } from '../utils/wardMetrics';
@@ -56,6 +57,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ issues }) => {
             <span className="text-2xl font-black text-amber-400">{high}</span>
           </div>
         </div>
+
+        <IssueTrendChart issues={issues} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Category Breakdown Card */}

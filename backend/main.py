@@ -59,6 +59,7 @@ class Issue(Report):
     status: Status
     upvotes: Annotated[int, Field(ge=0)]
     createdAt: datetime
+    resolvedAt: datetime | None = None
     assignedContributor: str | None = None
     comments: list[Comment] = Field(default_factory=list)
 
@@ -129,7 +130,12 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     def update_status(issue_id: str, change: StatusChange):
         with transaction(True) as db:
             issue = get(db, issue_id)
-            issue["status"] = change.status
+            if change.status != issue["status"]:
+                if change.status == "resolved":
+                    issue["resolvedAt"] = datetime.now(timezone.utc).isoformat()
+                else:
+                    issue.pop("resolvedAt", None)
+                issue["status"] = change.status
             return save(db, issue)
 
     @api.post("/issues/{issue_id}/upvote", response_model=Issue, response_model_exclude_none=True)

@@ -23,6 +23,7 @@ export interface CivicIssue {
   lng: number;
   upvotes: number;
   createdAt: string; // ISO string
+  resolvedAt?: string;
   imageUrl?: string;
   reporter: string;
   assignedContributor?: string;

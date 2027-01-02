@@ -176,3 +176,16 @@ describe('optional issue API', () => {
     expect(api.snapshot()).toHaveLength(12);
   });
 });
+
+it('persists the resolution time until a report reopens', async () => {
+  const storage = memory();
+  const api = createIssueApi('', storage, vi.fn());
+  await api.create(report);
+  const [resolved] = await api.status(report.id, 'resolved');
+  expect(resolved.resolvedAt).toBeDefined();
+  const next = createIssueApi('', storage, vi.fn());
+  const [same] = await next.status(report.id, 'resolved');
+  expect(same.resolvedAt).toBe(resolved.resolvedAt);
+  const [reopened] = await next.status(report.id, 'verified');
+  expect(reopened.resolvedAt).toBeUndefined();
+});

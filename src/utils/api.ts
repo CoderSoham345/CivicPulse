@@ -2,7 +2,7 @@ import { INITIAL_ISSUES } from '../data/seedIssues';
 import type { CivicIssue, IssueComment, IssueStatus } from '../types/issue';
 
 export const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
-export type ReportData = Omit<CivicIssue, 'id' | 'createdAt' | 'upvotes' | 'comments' | 'assignedContributor'>;
+export type ReportData = Omit<CivicIssue, 'id' | 'createdAt' | 'resolvedAt' | 'upvotes' | 'comments' | 'assignedContributor'>;
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 type Mode = 'server' | 'local' | 'offline';
 
@@ -171,7 +171,10 @@ export function createIssueApi(
       });
     },
     status(id: string, status: IssueStatus) {
-      return mutate(path(id, 'status'), 'PATCH', { status }, () => update(id, i => ({ ...i, status })));
+      return mutate(path(id, 'status'), 'PATCH', { status }, () => update(id, issue => {
+        if (issue.status === status) return issue;
+        return { ...issue, status, resolvedAt: status === 'resolved' ? new Date().toISOString() : undefined };
+      }));
     },
     upvote(id: string) {
       return mutate(path(id, 'upvote'), 'POST', { voterId }, () => update(id, i => ({ ...i, upvotes: i.upvotes + 1 })));
