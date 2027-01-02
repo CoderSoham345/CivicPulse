@@ -74,6 +74,28 @@ feat/8-viewport-clustering
   const [categoryFilter, setCategoryFilter] = useState<IssueCategory | 'all'>('all');
  main
 
+  const feedRegionRef = useRef<HTMLDivElement>(null);
+  const shouldFocusFeedRef = useRef(false);
+
+  const handleSkipToFeed = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+
+    if (activeTab === 'feed') {
+      feedRegionRef.current?.focus();
+      return;
+    }
+
+    shouldFocusFeedRef.current = true;
+    setActiveTab('feed');
+  };
+
+  useEffect(() => {
+    if (activeTab === 'feed' && shouldFocusFeedRef.current) {
+      shouldFocusFeedRef.current = false;
+      feedRegionRef.current?.focus();
+    }
+  }, [activeTab]);
+
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
   const [isPickingLocation, setIsPickingLocation] = useState<boolean>(false);
   const [pickedLocation, setPickedLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -167,6 +189,42 @@ const closeInspector = () => {
     return true;
   });
 
+ fix/38-accessible-incident-feed
+  const commonCategory =
+    filteredIssues.length > 0 &&
+    filteredIssues.every(issue => issue.category === filteredIssues[0].category)
+      ? filteredIssues[0].category
+      : '';
+
+  const resultAnnouncement = (() => {
+    const count = filteredIssues.length;
+    const issueType = [
+      severityFilter !== 'All' ? severityFilter : '',
+      commonCategory
+    ].filter(Boolean).join(' ');
+
+    const noun = count === 1 ? 'issue' : 'issues';
+    const description = issueType ? `${issueType} ${noun}` : noun;
+    const wardContext = selectedWard !== 'All Wards' ? ` in ${selectedWard}` : '';
+    const searchContext = searchQuery.trim()
+      ? ` matching "${searchQuery.trim()}"`
+      : '';
+
+    if (count === 0) {
+      const filters = [
+        severityFilter !== 'All' ? `${severityFilter} severity` : '',
+        selectedWard !== 'All Wards' ? selectedWard : '',
+        searchQuery.trim() ? `matching "${searchQuery.trim()}"` : ''
+      ].filter(Boolean).join(', ');
+
+      return filters
+        ? `No issues found for ${filters}.`
+        : 'No issues found.';
+    }
+
+    return `Showing ${count} ${description}${wardContext}${searchContext}.`;
+  })();
+
  feat/13-optional-fastapi-backend
   const applyMutation = async (operation: Promise<CivicIssue[]>) => {
     try {
@@ -199,6 +257,7 @@ const closeInspector = () => {
  main
  main
 
+ main
   const handleUpvote = (id: string) => {
     setIssues(prev =>
       prev.map(i => (i.id === id ? { ...i, upvotes: i.upvotes + 1 } : i))
@@ -315,6 +374,14 @@ const closeInspector = () => {
       data-print-map={activeTab === 'map' ? 'true' : undefined}
       className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
     >
+      <a
+        href="#incident-feed"
+        onClick={handleSkipToFeed}
+        aria-controls="incident-feed"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-3 focus:font-bold focus:text-slate-950 focus:shadow-xl"
+      >
+        Skip to Incident Feed
+      </a>
       {/* Left Sidebar */}
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
@@ -331,7 +398,11 @@ const closeInspector = () => {
           severityFilter={severityFilter}
           onSeverityChange={setSeverityFilter}
           onOpenReportModal={() => setIsReportModalOpen(true)}
+ fix/38-accessible-incident-feed
+          resultAnnouncement={resultAnnouncement}
+
           isOnline={isOnline}
+ main
         />
 
         {/* Dynamic View Body */}
@@ -401,6 +472,21 @@ const closeInspector = () => {
 
           {activeTab === 'analytics' && <AnalyticsView issues={issues} />}
           {activeTab === 'feed' && (
+ fix/38-accessible-incident-feed
+            <div
+              id="incident-feed"
+              ref={feedRegionRef}
+              role="region"
+              aria-label="Incident feed"
+              tabIndex={-1}
+            >
+              <IncidentFeedView
+                issues={filteredIssues}
+                onSelectIssue={selectIssue}
+                onJumpToMap={() => setActiveTab('map')}
+              />
+            </div>
+
  feat/8-viewport-clustering
             <>
               {(viewportBounds || categoryFilter !== 'all') && (
@@ -425,6 +511,7 @@ const closeInspector = () => {
               onJumpToMap={() => setActiveTab('map')}
               onResetFilters={resetFilters}
             />
+ main
  main
           )}
           {activeTab === 'leaderboards' && <WardLeaderboardView issues={issues} />}

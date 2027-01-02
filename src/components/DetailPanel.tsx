@@ -69,6 +69,9 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
  feat/pwa-offline-support
 
+ fix/38-accessible-incident-feed
+  
+
  feat/15-photo-upload-preview
 
   // Invalidate pending draft cleanup before the next incident can be edited.
@@ -78,6 +81,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setEvidenceUrl('');
     setShowEvidenceInput(false);
   }, [selectedIssue?.id]);
+ main
 
  main
  main
@@ -103,10 +107,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+ fix/38-accessible-incident-feed
+
  feat/pwa-offline-support
 
 
   // Escape is handled centrally by App so dialogs take precedence.
+ main
  main
  main
  main
@@ -288,6 +295,16 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           >
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
+ fix/38-accessible-incident-feed
+        </div>
+        <button
+          onClick={onClose}
+          aria-label="Close inspector"
+          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
           <button
             onClick={onClose}
             aria-label="Close inspector"
@@ -303,8 +320,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
  fix/navigation-a11y-14
 
  main
-
  main
+
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">

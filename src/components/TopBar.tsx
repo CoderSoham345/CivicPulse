@@ -1,5 +1,10 @@
+ fix/38-accessible-incident-feed
+import React, { useRef, useEffect, useState } from 'react';
+import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell } from 'lucide-react';
+
 import React, { useRef, useEffect } from 'react';
 import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff } from 'lucide-react';
+ main
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { TIMEFRAMES, type Timeframe } from '../utils/viewState';
 
@@ -13,7 +18,11 @@ interface TopBarProps {
   severityFilter: string;
   onSeverityChange: (s: string) => void;
   onOpenReportModal: () => void;
+ fix/38-accessible-incident-feed
+  resultAnnouncement: string;
+
   isOnline?: boolean;
+ main
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -26,9 +35,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   severityFilter,
   onSeverityChange,
   onOpenReportModal,
+ fix/38-accessible-incident-feed
+  resultAnnouncement
+
   isOnline = true
+ main
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const previousAnnouncementRef = useRef(resultAnnouncement);
 
   // Cmd+K shortcut listener
   useEffect(() => {
@@ -43,8 +58,24 @@ export const TopBar: React.FC<TopBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Debounce announcements so rapid filter changes don't interrupt users.
+  useEffect(() => {
+    if (previousAnnouncementRef.current === resultAnnouncement) return;
+
+    previousAnnouncementRef.current = resultAnnouncement;
+
+    const timeoutId = window.setTimeout(() => {
+      setAnnouncement(resultAnnouncement);
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [resultAnnouncement]);
+
   return (
     <header className="bg-slate-950/85 backdrop-blur-xl border-b border-slate-800/80 px-6 py-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 select-none">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
       {/* Title & Live System Status */}
       <div>
         <div className="flex items-center gap-2.5">
