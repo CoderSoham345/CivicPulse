@@ -1,20 +1,64 @@
 """Optional local CivicPulse API. Run from the repository root."""
+import base64
+import binascii
 import json
 import os
+import re
 import sqlite3
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 ROOT = Path(__file__).resolve().parent
 Status = Literal["reported", "verified", "dispatched", "in_progress", "resolved"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")]
+
+MAX_IMAGE_URL_LENGTH = 2048
+MAX_PHOTO_BYTES = 192 * 1024  # Matches MAX_PHOTO_BYTES in src/utils/photoUpload.ts
+DATA_IMAGE_RE = re.compile(r"^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$")
+
+
+def validate_image_url(value: str) -> str:
+    url = value.strip()
+    if not url:
+        raise ValueError("imageUrl must not be empty")
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url):
+        raise ValueError("imageUrl must not contain whitespace or control characters")
+
+    if url.lower().startswith("data:"):
+        match = DATA_IMAGE_RE.match(url)
+        if not match:
+            raise ValueError("Only base64-encoded JPEG, PNG, or WebP data URLs are allowed")
+        payload = match.group(2)
+        if len(payload) % 4 != 0:
+            raise ValueError("Invalid base64 image payload")
+        # Quick upper-bound check before decoding to avoid allocating huge buffers.
+        if (len(payload) // 4) * 3 > MAX_PHOTO_BYTES + 3:
+            raise ValueError("Uploaded image exceeds the 192 KiB limit")
+        try:
+            decoded = base64.b64decode(payload, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("Invalid base64 image payload") from exc
+        if not (1 <= len(decoded) <= MAX_PHOTO_BYTES):
+            raise ValueError("Uploaded image must be between 1 byte and 192 KiB")
+        return url
+
+    if len(url) > MAX_IMAGE_URL_LENGTH:
+        raise ValueError("imageUrl exceeds maximum URL length")
+    parsed = urlsplit(url)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError("imageUrl must use http(s) or a supported image data URL")
+    return url
+
+
+ImageUrl = Annotated[str, AfterValidator(validate_image_url)]
 
 
 class Input(BaseModel):
@@ -33,7 +77,7 @@ class Report(Input):
     lng: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
     reporter: Text
     severity: Literal["low", "medium", "high", "critical"]
-    imageUrl: Text | None = None
+    imageUrl: ImageUrl | None = None
 
 
 class StatusChange(Input):
@@ -52,7 +96,7 @@ class Comment(Input):
 
 
 class Evidence(Input):
-    imageUrl: Text
+    imageUrl: ImageUrl
 
 
 class Issue(Report):

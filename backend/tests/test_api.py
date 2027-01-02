@@ -88,3 +88,43 @@ def test_cors(client):
                                            "Access-Control-Request-Method": "POST"})
     assert res.status_code == 200
     assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+@pytest.mark.parametrize("bad_url", [
+    "javascript:alert(1)",
+    "JAVASCRIPT:alert(1)",
+    "vbscript:msgbox(1)",
+    "file:///etc/passwd",
+    "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+    "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+",
+    "data:image/jpeg;base64,not-valid-base64!!!",
+    "https://example.com/a\nb.png",
+    "https://example.com/" + "a" * 2100,
+    "   ",
+])
+def test_rejects_unsafe_image_urls(client, bad_url):
+    assert client.post("/issues", json={**report(), "id": "issue-bad-img", "imageUrl": bad_url}).status_code == 422
+    assert client.patch("/issues/issue-1/evidence", json={"imageUrl": bad_url}).status_code == 422
+
+
+def test_accepts_compressed_photo_data_url_within_192kib_and_rejects_oversized(client):
+    import base64
+
+    # 10 KiB payload (> 5000 char Text limit that previously failed with 422)
+    valid_bytes = b"\xff\xd8\xff\xe0" + b"a" * (10 * 1024)
+    valid_data_url = "data:image/jpeg;base64," + base64.b64encode(valid_bytes).decode("ascii")
+
+    created = client.post("/issues", json={**report(), "id": "issue-photo", "imageUrl": valid_data_url})
+    assert created.status_code == 201
+    assert created.json()["imageUrl"] == valid_data_url
+
+    patched = client.patch("/issues/issue-1/evidence", json={"imageUrl": valid_data_url})
+    assert patched.status_code == 200
+    assert patched.json()["imageUrl"] == valid_data_url
+
+    # > 192 KiB payload must be rejected
+    oversized_bytes = b"\xff\xd8\xff\xe0" + b"b" * (192 * 1024)
+    oversized_data_url = "data:image/jpeg;base64," + base64.b64encode(oversized_bytes).decode("ascii")
+    assert client.post("/issues", json={**report(), "id": "issue-huge", "imageUrl": oversized_data_url}).status_code == 422
+    assert client.patch("/issues/issue-1/evidence", json={"imageUrl": oversized_data_url}).status_code == 422
+

@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackToTop } from './BackToTop';
 import { CivicIssue, IssueCategory } from '../types/issue';
 import { ClipboardList, MapPin, ThumbsUp, ShieldCheck, Download } from 'lucide-react';
 import { downloadIssues } from '../utils/export';
@@ -95,6 +96,7 @@ export const IncidentFeedView: React.FC<IncidentFeedViewProps> = ({
           ))}
         </div>
       </div>
+       <BackToTop /> 
     </div>
   );
 };

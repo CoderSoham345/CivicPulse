@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff } from 'lucide-react';
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { TIMEFRAMES, type Timeframe } from '../utils/viewState';
+import { X } from 'lucide-react';
 
 interface TopBarProps {
   searchQuery: string;
@@ -114,9 +115,24 @@ export const TopBar: React.FC<TopBarProps> = ({
             placeholder="Search incidents, wards, landmarks... (⌘K)"
             className="w-full pl-10 pr-14 py-2 bg-slate-900/90 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-400 focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 focus:border-cyan-500 transition shadow-inner"
           />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono">
-            ⌘K
-          </span>
+          {searchQuery.length > 0 ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => {
+                onSearchChange('');
+                searchInputRef.current?.focus();
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+            >
+              <X aria-hidden="true" className="w-4 h-4" />
+            </button>
+          ) : (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700 font-mono">
+              ⌘K
+            </span>
+          )}
         </div>
 
         {/* Ward Dropdown */}
