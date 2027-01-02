@@ -1,6 +1,7 @@
 import React from 'react';
 import { CivicIssue } from '../types/issue';
-import { BarChart3, ShieldCheck, Activity, AlertTriangle, TrendingUp } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
+import { computeWardMetrics } from '../utils/wardMetrics';
 
 interface AnalyticsViewProps {
   issues: CivicIssue[];
@@ -18,6 +19,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ issues }) => {
     streetlight: issues.filter(i => i.category === 'streetlight').length,
     drainage: issues.filter(i => i.category === 'drainage').length,
     garbage: issues.filter(i => i.category === 'garbage').length,
+  };
+
+  const wardMetrics = computeWardMetrics(issues);
+
+  const getHealthGradient = (score: number): string => {
+    if (score >= 75) return 'from-emerald-500 to-teal-500';
+    if (score >= 55) return 'from-cyan-500 to-blue-500';
+    if (score >= 35) return 'from-amber-500 to-orange-500';
+    return 'from-rose-500 to-purple-500';
   };
 
   return (
@@ -54,7 +64,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ issues }) => {
             <div className="space-y-3">
               {Object.entries(categoryBreakdown).map(([cat, count]) => {
                 const percentage = Math.round((count / (total || 1)) * 100);
-                return (
+                const wardMetrics = computeWardMetrics(issues);
+
+  const getHealthGradient = (score: number): string => {
+    if (score >= 75) return 'from-emerald-500 to-teal-500';
+    if (score >= 55) return 'from-cyan-500 to-blue-500';
+    if (score >= 35) return 'from-amber-500 to-orange-500';
+    return 'from-rose-500 to-purple-500';
+  };
+
+  return (
                   <div key={cat}>
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-slate-300 capitalize font-medium">{cat}</span>
@@ -73,20 +92,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ issues }) => {
           <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-4">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-200">Ward Health Index</h3>
             <div className="space-y-3">
-              {[
-                { ward: 'S Ward (Bhandup / Powai)', score: 84, color: 'from-cyan-500 to-blue-500' },
-                { ward: 'L Ward (Kurla)', score: 91, color: 'from-emerald-500 to-teal-500' },
-                { ward: 'N Ward (Ghatkopar)', score: 48, color: 'from-amber-500 to-orange-500' },
-                { ward: 'T Ward (Mulund)', score: 76, color: 'from-blue-500 to-indigo-500' },
-                { ward: 'K East (Andheri)', score: 34, color: 'from-rose-500 to-purple-500' },
-              ].map((w, idx) => (
-                <div key={idx}>
+              {wardMetrics.map((w) => (
+                <div key={w.ward}>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-slate-300 font-medium">{w.ward}</span>
-                    <span className="text-emerald-400 font-bold">{w.score}% Health Score</span>
+                    <span className="text-emerald-400 font-bold">{w.healthScore}% Health Score</span>
                   </div>
                   <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
-                    <div className={`bg-gradient-to-r ${w.color} h-full rounded-full`} style={{ width: `${w.score}%` }}></div>
+                    <div
+                      className={`bg-gradient-to-r ${getHealthGradient(w.healthScore)} h-full rounded-full transition-all`}
+                      style={{ width: `${w.healthScore}%` }}
+                    ></div>
                   </div>
                 </div>
               ))}

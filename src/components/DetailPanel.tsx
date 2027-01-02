@@ -1,16 +1,23 @@
+ feat/48-copy-ward-coordinates
 import React, { useState, useEffect } from 'react';
+import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check, Copy, ExternalLink } from 'lucide-react';
+
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check } from 'lucide-react';
+ main
 import { CivicIssue, IssueStatus } from '../types/issue';
 import { InspectorSkeleton } from './Skeleton';
+import { computeWardMetrics } from '../utils/wardMetrics';
 
 interface DetailPanelProps {
   selectedIssue: CivicIssue | null;
+  issues?: CivicIssue[];
   isLoading?: boolean;
   onClose: () => void;
   onUpvote: (id: string) => void;
   onStatusChange: (id: string, newStatus: IssueStatus) => void;
-  onAddComment: (issueId: string, text: string) => void;
-  onAddEvidenceUrl: (issueId: string, url: string) => void;
+  onAddComment: (issueId: string, text: string) => Promise<boolean>;
+  onAddEvidenceUrl: (issueId: string, url: string) => Promise<boolean>;
 }
 
 const STATUS_ICONS: Record<IssueStatus, React.ReactNode> = {
@@ -37,6 +44,7 @@ function formatReportedDate(createdAt: string): string {
 
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   selectedIssue,
+  issues = [],
   isLoading = false,
   onClose,
   onUpvote,
@@ -45,27 +53,59 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   onAddEvidenceUrl
 }) => {
   const [newComment, setNewComment] = useState('');
+  const commentRevision = useRef(0);
+  const savingComment = useRef(false);
+  const [isSavingComment, setIsSavingComment] = useState(false);
   const [showEvidenceInput, setShowEvidenceInput] = useState(false);
   const [evidenceUrl, setEvidenceUrl] = useState('');
+  const evidenceRevision = useRef(0);
+  const savingEvidence = useRef(false);
+  const [isSavingEvidence, setIsSavingEvidence] = useState(false);
   const [showDiscussion, setShowDiscussion] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [shareResult, setShareResult] = useState<{ issueId: string; copied: boolean } | null>(null);
+  const [copyResult, setCopyResult] = useState<{ issueId: string; target: 'link' | 'coordinates'; copied: boolean } | null>(null);
 
   // Reset image error state when selected issue changes
   useEffect(() => {
     setImageError(false);
-  }, [selectedIssue?.id]);
+  }, [selectedIssue?.id, selectedIssue?.imageUrl]);
 
- feat/4-keyboard-a11y
+ fix/navigation-a11y-14
+
+ feat/48-copy-ward-coordinates
+  // Clear the copy message after a short time
+
+ feat/pwa-offline-support
+
+ fix/38-accessible-incident-feed
   
 
-  // Clear the share message after a short time
-  useEffect(() => {
-    if (!shareResult) return;
-    const timer = setTimeout(() => setShareResult(null), 2000);
-    return () => clearTimeout(timer);
-  }, [shareResult]);
+ feat/15-photo-upload-preview
 
+  // Invalidate pending draft cleanup before the next incident can be edited.
+  useLayoutEffect(() => {
+    commentRevision.current += 1;
+    evidenceRevision.current += 1;
+    setEvidenceUrl('');
+    setShowEvidenceInput(false);
+  }, [selectedIssue?.id]);
+ main
+
+ main
+ main
+ main
+  // Clear the share message after a short time
+ main
+  useEffect(() => {
+    if (!copyResult) return;
+    const timer = setTimeout(() => setCopyResult(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copyResult]);
+
+ feat/15-photo-upload-preview
+  // Escape is handled centrally by App so dialogs take precedence.
+
+ fix/navigation-a11y-14
   // Escape key clears selection
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -76,6 +116,18 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+ feat/48-copy-ward-coordinates
+
+ fix/38-accessible-incident-feed
+
+ feat/pwa-offline-support
+
+
+  // Escape is handled centrally by App so dialogs take precedence.
+ main
+ main
+ main
+ main
  main
 
   if (isLoading) {
@@ -97,45 +149,38 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </div>
 
           <div className="space-y-3">
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300 font-semibold">S Ward (Powai / Bhandup)</span>
-                <span className="text-cyan-400 font-bold">84% resolved</span>
-              </div>
-              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-                <div className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full w-[84%] rounded-full"></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300 font-semibold">L Ward (Kurla)</span>
-                <span className="text-emerald-400 font-bold">91% resolved</span>
-              </div>
-              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-                <div className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full w-[91%] rounded-full"></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300 font-semibold">N Ward (Ghatkopar)</span>
-                <span className="text-amber-400 font-bold">48% resolved</span>
-              </div>
-              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-                <div className="bg-gradient-to-r from-amber-500 to-orange-500 h-full w-[48%] rounded-full"></div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300 font-semibold">K East (Andheri)</span>
-                <span className="text-rose-400 font-bold">34% resolved</span>
-              </div>
-              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-                <div className="bg-gradient-to-r from-rose-500 to-purple-500 h-full w-[34%] rounded-full"></div>
-              </div>
-            </div>
+            {computeWardMetrics(issues).slice(0, 4).map((w) => {
+              const barColor =
+                w.healthScore >= 75
+                  ? 'from-emerald-500 to-teal-500'
+                  : w.healthScore >= 55
+                    ? 'from-cyan-500 to-blue-500'
+                    : w.healthScore >= 35
+                      ? 'from-amber-500 to-orange-500'
+                      : 'from-rose-500 to-purple-500';
+              const textColor =
+                w.healthScore >= 75
+                  ? 'text-emerald-400'
+                  : w.healthScore >= 55
+                    ? 'text-cyan-400'
+                    : w.healthScore >= 35
+                      ? 'text-amber-400'
+                      : 'text-rose-400';
+              return (
+                <div key={w.ward}>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-slate-300 font-semibold">{w.ward}</span>
+                    <span className={`${textColor} font-bold`}>{w.healthScore}% health</span>
+                  </div>
+                  <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      className={`bg-gradient-to-r ${barColor} h-full rounded-full transition-all`}
+                      style={{ width: `${w.healthScore}%` }}
+                    ></div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -153,35 +198,61 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     );
   }
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
+  const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim()) return;
-    onAddComment(selectedIssue.id, newComment.trim());
-    setNewComment('');
-  };
-
-  const handleEvidenceSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!evidenceUrl.trim()) return;
-    onAddEvidenceUrl(selectedIssue.id, evidenceUrl.trim());
-    setEvidenceUrl('');
-    setShowEvidenceInput(false);
-  };
-
-  const handleShare = async () => {
-    const issueId = selectedIssue.id;
-    const url = window.location.origin + window.location.pathname + '?issue=' + issueId;
+    if (!newComment.trim() || savingComment.current) return;
+    const submittedRevision = commentRevision.current;
+    savingComment.current = true;
+    setIsSavingComment(true);
     try {
-      await navigator.clipboard.writeText(url);
-      setShareResult({ issueId, copied: true });
-    } catch (err) {
-      console.error('Failed to copy incident link', err);
-      setShareResult({ issueId, copied: false });
+      if (await onAddComment(selectedIssue.id, newComment.trim())
+          && commentRevision.current === submittedRevision) {
+        setNewComment('');
+      }
+    } finally {
+      savingComment.current = false;
+      setIsSavingComment(false);
     }
   };
 
-  // Only show the message for the incident that was shared
-  const shareMessage = shareResult?.issueId === selectedIssue.id ? shareResult : null;
+  const handleEvidenceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!evidenceUrl.trim() || savingEvidence.current) return;
+    const submittedRevision = evidenceRevision.current;
+    savingEvidence.current = true;
+    setIsSavingEvidence(true);
+    try {
+      if (await onAddEvidenceUrl(selectedIssue.id, evidenceUrl.trim())
+          && evidenceRevision.current === submittedRevision) {
+        setEvidenceUrl('');
+        setShowEvidenceInput(false);
+      }
+    } finally {
+      savingEvidence.current = false;
+      setIsSavingEvidence(false);
+    }
+  };
+
+  const latitude = selectedIssue.lat.toFixed(5);
+  const longitude = selectedIssue.lng.toFixed(5);
+  const coordinates = `${latitude}, ${longitude}`;
+
+  const handleCopy = async (target: 'link' | 'coordinates') => {
+    const issueId = selectedIssue.id;
+    const text = target === 'coordinates'
+      ? coordinates
+      : window.location.origin + window.location.pathname + '?issue=' + issueId;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyResult({ issueId, target, copied: true });
+    } catch {
+      setCopyResult({ issueId, target, copied: false });
+    }
+  };
+
+  const feedback = copyResult?.issueId === selectedIssue.id ? copyResult : null;
+  const shareMessage = feedback?.target === 'link' ? feedback : null;
+  const coordinateMessage = feedback?.target === 'coordinates' ? feedback : null;
 
   const stages: { status: IssueStatus; label: string }[] = [
     { status: 'reported', label: 'Reported' },
@@ -198,7 +269,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     <div className="bg-slate-900/85 backdrop-blur-xl border border-slate-800/90 rounded-2xl p-5 shadow-2xl space-y-4 select-none">
       {/* Header */}
       <div className="flex items-start justify-between pb-3 border-b border-slate-800">
-        <div className="space-y-1.5 pr-2">
+        <div className="min-w-0 space-y-1.5 pr-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
               {selectedIssue.category}
@@ -235,21 +306,26 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </span>
           <button
             type="button"
-            onClick={handleShare}
+            onClick={() => handleCopy('link')}
             aria-label="Copy link to this incident"
             title="Copy link"
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
           >
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
+ feat/48-copy-ward-coordinates
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close inspector"
             className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
- feat/4-keyboard-a11y
+
+ fix/38-accessible-incident-feed
+        </div>
         <button
           onClick={onClose}
           aria-label="Close inspector"
@@ -258,12 +334,55 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           <X className="w-5 h-5" />
         </button>
 
+          <button
+            onClick={onClose}
+            aria-label="Close inspector"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+ feat/pwa-offline-support
+
+ feat/15-photo-upload-preview
+
+ fix/navigation-a11y-14
+
+ main
+ main
+
  main
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">
         <span className="text-cyan-400 font-medium">📍 {selectedIssue.ward} • {selectedIssue.landmark}</span>
       </p>
+
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
+        <span className="select-text font-mono">{coordinates}</span>
+        <button
+          type="button"
+          aria-label="Copy coordinates"
+          title="Copy coordinates"
+          onClick={() => handleCopy('coordinates')}
+          className="print:hidden rounded-lg p-2 hover:bg-slate-800 hover:text-white"
+        >
+          {coordinateMessage?.copied
+            ? <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            : <Copy className="h-4 w-4" aria-hidden="true" />}
+        </button>
+        <a
+          href={`https://www.google.com/maps?q=${latitude},${longitude}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="print:hidden inline-flex items-center gap-1 text-cyan-400 hover:underline"
+        >
+          Open in Maps <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+        <span role="status" className={coordinateMessage?.copied ? 'text-emerald-400' : 'text-rose-400'}>
+          {coordinateMessage && (coordinateMessage.copied ? 'Copied' : 'Could not copy coordinates')}
+        </span>
+      </div>
 
       {/* Photo Evidence Container with Rounded Corners, Hidden Overflow, Glass Border, and Fallback State */}
       <div
@@ -355,7 +474,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
       <div className="print:hidden pt-3 border-t border-slate-800 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <button
-            onClick={() => setShowEvidenceInput(!showEvidenceInput)}
+            onClick={() => { evidenceRevision.current += 1; setShowEvidenceInput(value => !value); }}
             className="flex-1 py-2.5 bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5 text-cyan-400" /> + Add Evidence Photo
@@ -374,12 +493,12 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <input
               type="url"
               value={evidenceUrl}
-              onChange={(e) => setEvidenceUrl(e.target.value)}
+              onChange={(e) => { evidenceRevision.current += 1; setEvidenceUrl(e.target.value); }}
               placeholder="Paste photo URL..."
               className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-slate-200"
             />
-            <button type="submit" className="px-4 py-2 bg-cyan-600 text-white rounded-xl text-xs font-bold">
-              Save
+            <button type="submit" disabled={isSavingEvidence} className="disabled:opacity-50 px-4 py-2 bg-cyan-600 text-white rounded-xl text-xs font-bold">
+              {isSavingEvidence ? 'Saving…' : 'Save'}
             </button>
           </form>
         )}
@@ -407,11 +526,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
               <input
                 type="text"
                 value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
+                onChange={(e) => { commentRevision.current += 1; setNewComment(e.target.value); }}
                 placeholder="Write SWoC contributor note..."
                 className="flex-1 px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500"
               />
-              <button type="submit" className="px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold flex items-center gap-1">
+              <button type="submit" disabled={isSavingComment} aria-label="Send comment" className="disabled:opacity-50 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold flex items-center gap-1">
                 <Send className="w-3.5 h-3.5" />
               </button>
             </form>
