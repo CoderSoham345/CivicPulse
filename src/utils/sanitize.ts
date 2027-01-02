@@ -1,4 +1,5 @@
 import { CivicIssue } from '../types/issue';
+import { MAX_PHOTO_BYTES } from './photoUpload';
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
@@ -7,6 +8,41 @@ const HTML_ESCAPE_MAP: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 };
+
+const MAX_IMAGE_URL_LENGTH = 2048;
+const DATA_IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/**
+ * Validates and returns a safe image URL (`http(s)://` or bounded base64 JPEG/PNG/WebP data URL).
+ * Returns `null` for dangerous schemes (`javascript:`, `data:text/html`, `data:image/svg+xml`, `file:`)
+ * or malformed/oversized inputs.
+ */
+export function sanitizeImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
+
+  if (trimmed.toLowerCase().startsWith('data:')) {
+    const match = DATA_IMAGE_RE.exec(trimmed);
+    if (!match) return null;
+    const payload = match[2];
+    if (payload.length === 0 || payload.length % 4 !== 0) return null;
+    const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+    const decodedBytes = (payload.length / 4) * 3 - padding;
+    if (decodedBytes < 1 || decodedBytes > MAX_PHOTO_BYTES) return null;
+    return trimmed;
+  }
+
+  if (trimmed.length > MAX_IMAGE_URL_LENGTH) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Escapes HTML special characters so user-supplied strings cannot inject markup
