@@ -396,7 +396,7 @@ const closeInspector = () => {
   return (
     <div
       data-print-map={activeTab === 'map' ? 'true' : undefined}
-      className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
+      className="min-h-screen bg-slate-950 text-slate-100 flex max-md:flex-col max-md:[&>aside]:w-full font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
     >
       <a
         href="#incident-feed"
