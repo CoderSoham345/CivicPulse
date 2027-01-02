@@ -65,3 +65,17 @@ export function checkProximityDuplicate(
 
   return { hasNearby: false };
 }
+
+/** Compare unrounded distances so a point just outside the radius stays out. */
+export function nearbyIssues(selected: CivicIssue, candidates: readonly CivicIssue[]) {
+  return candidates
+    .filter(issue => issue.id !== selected.id && issue.status !== 'resolved')
+    .map(issue => ({
+      issue,
+      meters: calculateDistanceMeters(selected.lat, selected.lng, issue.lat, issue.lng),
+    }))
+    // Allow floating-point drift at exactly 500 m (one micrometre).
+    .filter(({ meters }) => meters <= 500 + 1e-6)
+    .sort((a, b) => a.meters - b.meters)
+    .slice(0, 5);
+}
