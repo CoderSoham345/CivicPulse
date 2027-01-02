@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef, useId } from 'react';
-import { X, MapPin, AlertTriangle, Image as ImageIcon, Sparkles, CheckCircle2, Upload } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useId } from 'react';
+import { X, MapPin, AlertTriangle, Image as ImageIcon, Sparkles, CheckCircle2, Upload, ThumbsUp } from 'lucide-react';
 import { CivicIssue, IssueCategory, IssueSeverity } from '../types/issue';
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { findWardByCoordinates } from '../utils/geo';
-import { checkProximityDuplicate } from '../utils/proximity';
+import { checkProximityDuplicate, checkTitleSimilarityDuplicate } from '../utils/proximity';
 import { compressPhoto, type CompressedPhoto } from '../utils/photoUpload';
 import type { ReportSaveResult } from '../utils/reportStorage';
 
@@ -20,6 +20,7 @@ interface ReportModalProps {
   setIsPickingLocation: (picking: boolean) => void;
   pickedLocation: { lat: number; lng: number } | null;
   setPickedLocation: (loc: { lat: number; lng: number } | null) => void;
+  onJumpToSimilarIssue?: (issue: CivicIssue) => void;
 }
 
 const SAMPLE_IMAGES = [
@@ -38,7 +39,8 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   isPickingLocation,
   setIsPickingLocation,
   pickedLocation,
-  setPickedLocation
+  setPickedLocation,
+  onJumpToSimilarIssue
 }) => {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -93,6 +95,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       setProximityWarning(null);
     }
   }, [lat, lng, category, existingIssues]);
+
+  const titleSimilarity = useMemo(
+    () => checkTitleSimilarityDuplicate(title, ward, existingIssues),
+    [title, ward, existingIssues]
+  );
+  const similarIssue = titleSimilarity.hasSimilar ? titleSimilarity.similarIssue : undefined;
 
   const dialogRef = useRef<HTMLDivElement>(null);
  feat/15-photo-upload-preview
@@ -200,6 +208,19 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     if (savingRef.current) return;
     setIsPickingLocation(true);
     onClose();
+  };
+
+  const handleJumpToSimilar = (issue: CivicIssue) => {
+    if (savingRef.current || !onJumpToSimilarIssue) return;
+    setTitle('');
+    setDescription('');
+    setLandmark('');
+    setImageUrl('');
+    clearUploadedPhoto();
+    setReporter('');
+    setPickedLocation(null);
+    setAutoDetectedWard(null);
+    onJumpToSimilarIssue(issue);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -310,6 +331,33 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                 placeholder="e.g. Deep Pothole near Railway Station"
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm focus:outline-none focus:border-cyan-500 transition"
               />
+              {similarIssue && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 p-2.5 bg-cyan-500/10 border border-cyan-500/30 rounded-xl flex items-center justify-between gap-3 text-xs text-cyan-200 animate-fadeIn"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-cyan-300 block">
+                      Possible similar report in this ward
+                    </span>
+                    <p className="text-slate-300 truncate" title={similarIssue.title}>
+                      &ldquo;{similarIssue.title}&rdquo; · ▲ {similarIssue.upvotes} upvotes
+                    </p>
+                  </div>
+                  {onJumpToSimilarIssue && (
+                    <button
+                      type="button"
+                      onClick={() => handleJumpToSimilar(similarIssue)}
+                      disabled={saving}
+                      className="shrink-0 px-2.5 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 rounded-lg font-semibold transition flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-cyan-300"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Upvote &amp; View</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
