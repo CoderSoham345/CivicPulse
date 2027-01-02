@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, ThumbsUp, MapPin, Calendar, User, ArrowRight, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { CivicIssue, IssueStatus } from '../types/issue';
+import { RelativeTimestamp } from './RelativeTimestamp';
 
 interface AnalyticsInspectorProps {
   selectedIssue: CivicIssue | null;
@@ -124,7 +125,7 @@ export const AnalyticsInspector: React.FC<AnalyticsInspectorProps> = ({
             <span>•</span>
             <span>Reported by <strong className="text-slate-300">{issue.reporter}</strong></span>
             <span>•</span>
-            <span>2h ago</span>
+            <RelativeTimestamp value={issue.createdAt} />
           </p>
         </div>
 

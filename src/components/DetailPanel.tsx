@@ -11,6 +11,8 @@ import { computeWardMetrics } from '../utils/wardMetrics';
 
 import { Construction, Waves, Lightbulb, Droplets, Trash2 } from 'lucide-react';
 import { nearbyIssues } from '../utils/proximity';
+import { formatExactTimestamp } from '../utils/time';
+import { RelativeTimestamp } from './RelativeTimestamp';
 
 const categoryIcons = {
   pothole: Construction,
@@ -40,20 +42,6 @@ const STATUS_ICONS: Record<IssueStatus, React.ReactNode> = {
   in_progress: <Clock className="w-3.5 h-3.5 text-amber-400" />,
   resolved: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
 };
-
-function formatReportedDate(createdAt: string): string {
-  const parsed = new Date(createdAt);
-  if (Number.isNaN(parsed.getTime())) {
-    return createdAt || 'Unknown';
-  }
-  return parsed.toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 export const DetailPanel: React.FC<DetailPanelProps> = ({
   selectedIssue,
@@ -319,12 +307,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           <h3 aria-live="polite" className="text-sm font-black text-slate-100 leading-snug">
             {selectedIssue.title}
           </h3>
+          <p className="print:hidden text-[10px] text-slate-400">Reported: <RelativeTimestamp value={selectedIssue.createdAt} /></p>
           <div className="hidden print:flex flex-wrap gap-x-6 gap-y-1 text-xs pt-1">
             <span>
               <strong className="font-semibold">Incident ID:</strong> {selectedIssue.id}
             </span>
             <span>
-              <strong className="font-semibold">Reported:</strong> {formatReportedDate(selectedIssue.createdAt)}
+              <strong className="font-semibold">Reported:</strong> {formatExactTimestamp(selectedIssue.createdAt) ?? (selectedIssue.createdAt || 'Unknown')}
             </span>
           </div>
         </div>
@@ -570,7 +559,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
                   <div key={c.id} className="p-2.5 bg-slate-900 border border-slate-800/80 rounded-xl text-xs space-y-1">
                     <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold">
                       <span className="text-cyan-400">{c.author}</span>
-                      <span>{c.timestamp}</span>
+                      <RelativeTimestamp value={c.timestamp} />
                     </div>
                     <p className="text-slate-300 text-[11px]">{c.text}</p>
                   </div>
