@@ -2,10 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
+ fix/location-picker
+import { Radio, Layers, Flame, MapPin } from 'lucide-react';
+import { createDarkTileLayer, DARK_TILE_URL, MAP_API_KEY, MUMBAI_CENTER } from '../utils/mapTiles';
+
  feat/pwa-offline-support
 import { Radio, Layers, Flame, MapPin, WifiOff } from 'lucide-react';
 
 import { Radio, Layers, Flame, MapPin, Map as MapIcon } from 'lucide-react';
+ main
  main
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
  feat/24-ward-geojson-choropleth
@@ -29,8 +34,6 @@ interface IssueMapProps {
   selectedCategoryFilter: CategoryFilter;
   onCategoryChange: (category: CategoryFilter) => void;
   onSelectIssue: (issue: CivicIssue) => void;
-  isPickingLocation: boolean;
-  onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
  feat/pwa-offline-support
   isOnline?: boolean;
@@ -70,6 +73,9 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   selectedCategoryFilter,
   onCategoryChange,
   onSelectIssue,
+ fix/location-picker
+  pickedLocation
+
   isPickingLocation,
   onPickLocation,
   pickedLocation,
@@ -84,6 +90,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   onCategoryChange
 
   onResetFilters
+ main
  main
  main
  main
@@ -111,23 +118,28 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const [showWardChoropleth, setShowWardChoropleth] = useState<boolean>(true);
  main
 
+ fix/location-picker
+
   const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
   const getTileUrl = (style: 'dark' | 'satellite') =>
     style === 'satellite'
       ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
       : `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
 
+ main
   // Initialize Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
-    const mumbaiCoords: [number, number] = [19.1136, 72.9062];
     const map = L.map(mapContainerRef.current, {
-      center: mumbaiCoords,
+      center: MUMBAI_CENTER,
       zoom: 12,
       zoomControl: false
     });
+
+ fix/location-picker
+    const tileLayer = createDarkTileLayer();
 
     // Primary MapTiler dark vector tile with single graceful CARTO fallback
     const tileUrl = getTileUrl('dark');
@@ -156,6 +168,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       setTilesUnavailable(true);
     });
 
+ main
     tileLayer.addTo(map);
     tileLayerRef.current = tileLayer;
 
@@ -186,7 +199,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       tileLayerRef.current = null;
       activeTileUrlRef.current = null;
     };
-  }, [apiKey]);
+  }, []);
 
   // Synchronize base map style and connectivity state without duplicate setUrl() calls
   useEffect(() => {
@@ -199,6 +212,10 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     const tileLayer = tileLayerRef.current;
     if (!tileLayer) return;
+
+ fix/location-picker
+    if (mapStyle === 'satellite') {
+      tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${MAP_API_KEY}`);
 
     const reconnecting = wasOfflineRef.current;
     wasOfflineRef.current = false;
@@ -229,10 +246,11 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     if (isPickingLocation) {
       map.getContainer().style.cursor = 'crosshair';
+ main
     } else {
-      map.getContainer().style.cursor = '';
+      tileLayer.setUrl(DARK_TILE_URL);
     }
-  }, [isPickingLocation, onPickLocation]);
+  }, [mapStyle]);
 
   // Handle picked marker preview
   useEffect(() => {
@@ -551,6 +569,8 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       {/* Leaflet Map Canvas */}
       <div className="relative flex-1 w-full bg-slate-950">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
+ fix/location-picker
+
 
  feat/pwa-offline-support
         {(!isOnline || tilesUnavailable) && (
@@ -607,6 +627,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             Click anywhere on the Mumbai map to place your incident pin
           </div>
         )}
+ main
       </div>
 
       {/* Bottom Live Ticker Strip */}

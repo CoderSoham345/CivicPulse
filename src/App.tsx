@@ -20,6 +20,7 @@ import { KpiMetricRow } from './components/KpiMetricRow';
 import { IssueMap } from './components/IssueMap';
 import { DetailPanel } from './components/DetailPanel';
 import { ReportModal } from './components/ReportModal';
+import { LocationPicker } from './components/LocationPicker';
 import { AnalyticsView } from './components/AnalyticsView';
 import { IncidentFeedView } from './components/IncidentFeedView';
 import { WardLeaderboardView } from './components/WardLeaderboardView';
@@ -268,20 +269,36 @@ const closeInspector = () => {
  main
   };
 
+ fix/location-picker
+  const closeLocationPicker = () => {
+
   const handlePickLocation = useCallback((lat: number, lng: number) => {
     setPickedLocation({ lat, lng });
+ main
     setIsPickingLocation(false);
     setIsReportModalOpen(true);
  feat/8-viewport-clustering
   }, []);
 
   };
+ fix/location-picker
+  const handleConfirmLocation = (location: { lat: number; lng: number }) => {
+    setPickedLocation(location);
+    closeLocationPicker();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat) return;
+      if (isReportModalOpen) return setIsReportModalOpen(false);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat) return;
  main
 
       if (isReportModalOpen) return; // The report dialog owns Escape, including while saving.
+ main
       if (isPickingLocation) {
         setIsPickingLocation(false);
         return setIsReportModalOpen(true);
@@ -347,8 +364,6 @@ const closeInspector = () => {
                     selectedCategoryFilter={categoryFilter}
                     onCategoryChange={category => setView(previous => ({ ...previous, category }))}
                     onSelectIssue={selectIssue}
-                    isPickingLocation={isPickingLocation}
-                    onPickLocation={handlePickLocation}
                     pickedLocation={pickedLocation}
  feat/pwa-offline-support
                     isOnline={isOnline}
@@ -436,6 +451,14 @@ const closeInspector = () => {
         pickedLocation={pickedLocation}
         setPickedLocation={setPickedLocation}
       />
+
+      {isPickingLocation && (
+        <LocationPicker
+          initialLocation={pickedLocation}
+          onConfirm={handleConfirmLocation}
+          onCancel={closeLocationPicker}
+        />
+      )}
     </div>
   );
 }
