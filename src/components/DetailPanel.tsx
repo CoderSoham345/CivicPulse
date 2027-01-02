@@ -1,15 +1,10 @@
- feat/48-copy-ward-coordinates
-import React, { useState, useEffect } from 'react';
-import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check, Copy, ExternalLink } from 'lucide-react';
-
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check } from 'lucide-react';
- main
+import { X, ThumbsUp, MapPin, Calendar, User, ShieldCheck, CheckCircle2, Clock, MessageSquare, Plus, Send, AlertTriangle, Link2, Check, Copy, ExternalLink, Construction, Waves, Lightbulb, Droplets, Trash2 } from 'lucide-react';
+
 import { CivicIssue, IssueStatus } from '../types/issue';
 import { InspectorSkeleton } from './Skeleton';
 import { computeWardMetrics } from '../utils/wardMetrics';
 
-import { Construction, Waves, Lightbulb, Droplets, Trash2 } from 'lucide-react';
 import { nearbyIssues } from '../utils/proximity';
 
 const categoryIcons = {
@@ -89,19 +84,13 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setImageError(false);
   }, [selectedIssue?.id, selectedIssue?.imageUrl]);
 
- fix/navigation-a11y-14
 
- feat/48-copy-ward-coordinates
   // Clear the copy message after a short time
 
- fix/52-error-boundary
 
- feat/pwa-offline-support
 
- fix/38-accessible-incident-feed
   
 
- feat/15-photo-upload-preview
 
   // Invalidate pending draft cleanup before the next incident can be edited.
   useLayoutEffect(() => {
@@ -110,24 +99,16 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setEvidenceUrl('');
     setShowEvidenceInput(false);
   }, [selectedIssue?.id]);
- main
 
- main
- main
- main
- main
   // Clear the share message after a short time
- main
   useEffect(() => {
     if (!copyResult) return;
     const timer = setTimeout(() => setCopyResult(null), 2000);
     return () => clearTimeout(timer);
   }, [copyResult]);
 
- feat/15-photo-upload-preview
   // Escape is handled centrally by App so dialogs take precedence.
 
- fix/navigation-a11y-14
   // Escape key clears selection
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -138,22 +119,12 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
- fix/52-error-boundary
 
- feat/48-copy-ward-coordinates
 
- fix/38-accessible-incident-feed
 
- feat/pwa-offline-support
 
 
   // Escape is handled centrally by App so dialogs take precedence.
- main
- main
- main
- main
- main
- main
 
   if (isLoading) {
     return <InspectorSkeleton />;
@@ -338,7 +309,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           >
             {shareMessage?.copied ? <Check className="w-5 h-5 text-emerald-400" /> : <Link2 className="w-5 h-5" />}
           </button>
- feat/48-copy-ward-coordinates
           <button
             type="button"
             onClick={onClose}
@@ -349,34 +319,6 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
           </button>
         </div>
 
- fix/38-accessible-incident-feed
-        </div>
-        <button
-          onClick={onClose}
-          aria-label="Close inspector"
-          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition shrink-0"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-          <button
-            onClick={onClose}
-            aria-label="Close inspector"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
- feat/pwa-offline-support
-
- feat/15-photo-upload-preview
-
- fix/navigation-a11y-14
-
- main
- main
-
- main
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">
