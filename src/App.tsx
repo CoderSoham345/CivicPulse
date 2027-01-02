@@ -23,6 +23,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
  main
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { matchesMonsoonRisk } from './utils/monsoonRisk';
 import { KpiMetricRow } from './components/KpiMetricRow';
 import { IssueMap } from './components/IssueMap';
 import { DetailPanel } from './components/DetailPanel';
@@ -107,6 +108,7 @@ function Dashboard() {
   };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [severityFilter, setSeverityFilter] = useState<string>('All');
+  const [monsoonMode, setMonsoonMode] = useState(false);
 feat/8-viewport-clustering
   const [viewportBounds, setViewportBounds] = useState<ViewportBounds | null>(null);
 
@@ -213,12 +215,16 @@ const closeInspector = () => {
  main
  main
 
+  // Monsoon Mode overrides category and severity without changing saved selections.
+  const effectiveCategoryFilter = monsoonMode ? 'all' as const : categoryFilter;
   // Filter issues
   const now = Date.now();
   const filteredIssues = issues.filter(issue => {
     if (!withinViewport(issue, viewportBounds)) return false;
     if (selectedWard !== 'All Wards' && issue.ward !== selectedWard) return false;
-    if (severityFilter !== 'All' && issue.severity !== severityFilter) return false;
+    if (monsoonMode) {
+      if (!matchesMonsoonRisk(issue)) return false;
+    } else if (severityFilter !== 'All' && issue.severity !== severityFilter) return false;
     if (!matchesTimeframe(issue.createdAt, timeframe, now)) return false;
     if (searchQuery.trim() !== '') {
       const q = searchQuery.toLowerCase();
@@ -241,7 +247,7 @@ const closeInspector = () => {
   const resultAnnouncement = (() => {
     const count = filteredIssues.length;
     const issueType = [
-      severityFilter !== 'All' ? severityFilter : '',
+      monsoonMode ? 'high or critical monsoon' : severityFilter !== 'All' ? severityFilter : '',
       commonCategory
     ].filter(Boolean).join(' ');
 
@@ -254,7 +260,7 @@ const closeInspector = () => {
 
     if (count === 0) {
       const filters = [
-        severityFilter !== 'All' ? `${severityFilter} severity` : '',
+        monsoonMode ? 'high or critical waterlogging and drainage' : severityFilter !== 'All' ? `${severityFilter} severity` : '',
         selectedWard !== 'All Wards' ? selectedWard : '',
         searchQuery.trim() ? `matching "${searchQuery.trim()}"` : ''
       ].filter(Boolean).join(', ');
@@ -281,16 +287,17 @@ const closeInspector = () => {
     }
 
  feat/8-viewport-clustering
-  const categoryIssues = filteredIssues.filter(issue => categoryFilter === 'all' || issue.category === categoryFilter);
+  const categoryIssues = filteredIssues.filter(issue => effectiveCategoryFilter === 'all' || issue.category === effectiveCategoryFilter);
 
  feat/5-export-incidents
   // The map applies the category itself so that its chip counts stay correct.
   const feedIssues = filteredIssues.filter(
-    issue => categoryFilter === 'all' || issue.category === categoryFilter
+    issue => effectiveCategoryFilter === 'all' || issue.category === effectiveCategoryFilter
   );
 
   cost resetFilters = () => {
     setView(previous => ({ ...previous, ward: 'All Wards', category: 'all', timeframe: 'All' }));
+    setMonsoonMode(false);
     setSeverityFilter('All');
     setSearchQuery('');
     // The Reset button unmounts, so move focus somewhere useful.
@@ -449,7 +456,12 @@ const closeInspector = () => {
           timeframe={timeframe}
           onTimeframeChange={timeframe => setView(previous => ({ ...previous, timeframe }))}
           severityFilter={severityFilter}
-          onSeverityChange={setSeverityFilter}
+          onSeverityChange={severity => {
+            setMonsoonMode(false);
+            setSeverityFilter(severity);
+          }}
+          monsoonMode={monsoonMode}
+          onMonsoonModeChange={setMonsoonMode}
           onOpenReportModal={() => setIsReportModalOpen(true)}
  fix/38-accessible-incident-feed
           resultAnnouncement={resultAnnouncement}
@@ -479,20 +491,23 @@ const closeInspector = () => {
               </p>
 
               {/* Executive KPI Metric Row */}
-              <KpiMetricRow issues={categoryIssues} isLoading={isInitialLoading} scoped={!!viewportBounds || categoryFilter !== 'all' || selectedWard !== 'All Wards' || severityFilter !== 'All' || !!searchQuery.trim()} />
+              <KpiMetricRow issues={categoryIssues} isLoading={isInitialLoading} scoped={monsoonMode || !!viewportBounds || effectiveCategoryFilter !== 'all' || selectedWard !== 'All Wards' || severityFilter !== 'All' || !!searchQuery.trim()} />
 
               {/* Main Split Workspace (65% Spatial Map / 35% Analytics & Inspector) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <div className="lg:col-span-8">
                   <IssueMap
                     issues={filteredIssues}
-                    allIssues={issues}
+                    allIssues={monsoonMode ? issues.filter(matchesMonsoonRisk) : issues}
                     selectedIssueId={selectedIssueId}
                     selectedWard={selectedWard}
                     onSelectWard={ward => setView(previous => ({ ...previous, ward }))}
                     focusSelectedIssue={focusSelectedIssue}
-                    selectedCategoryFilter={categoryFilter}
-                    onCategoryChange={category => setView(previous => ({ ...previous, category }))}
+                    selectedCategoryFilter={effectiveCategoryFilter}
+                    onCategoryChange={category => {
+                      setMonsoonMode(false);
+                      setView(previous => ({ ...previous, category }));
+                    }}
                     onSelectIssue={selectIssue}
                     pickedLocation={pickedLocation}
  feat/pwa-offline-support
@@ -503,8 +518,11 @@ const closeInspector = () => {
                     onSearchArea={setViewportBounds}
 
  feat/5-export-incidents
-                    selectedCategoryFilter={categoryFilter}
-                    onCategoryChange={setCategoryFilter}
+                    selectedCategoryFilter={effectiveCategoryFilter}
+                    onCategoryChange={category => {
+                      setMonsoonMode(false);
+                      setCategoryFilter(category);
+                    }}
 
                     onResetFilters={resetFilters}
  main
@@ -550,11 +568,11 @@ const closeInspector = () => {
 
  feat/8-viewport-clustering
             <>
-              {(viewportBounds || categoryFilter !== 'all') && (
+              {(monsoonMode || viewportBounds || effectiveCategoryFilter !== 'all') && (
                 <div className="flex flex-wrap gap-3 items-center text-sm">
-                  <span role="status">{categoryIssues.length} matching incidents{viewportBounds ? ' in searched area' : ''}{categoryFilter !== 'all' ? ' · ' + categoryFilter : ''}</span>
+                  <span role="status">{categoryIssues.length} matching incidents{viewportBounds ? ' in searched area' : ''}{monsoonMode ? ' · Monsoon Mode' : effectiveCategoryFilter !== 'all' ? ' · ' + effectiveCategoryFilter : ''}</span>
                   {viewportBounds && <button className="text-cyan-300 underline" onClick={() => setViewportBounds(null)}>Clear area filter</button>}
-                  {categoryFilter !== 'all' && <button className="text-cyan-300 underline" onClick={() => setView(previous => ({ ...previous, category: 'all' }))}>Clear category filter</button>}
+                  {effectiveCategoryFilter !== 'all' && <button className="text-cyan-300 underline" onClick={() => setView(previous => ({ ...previous, category: 'all' }))}>Clear category filter</button>}
                 </div>
               )}
               <IncidentFeedView
@@ -566,7 +584,7 @@ const closeInspector = () => {
 
             <IncidentFeedView
               issues={feedIssues}
-              categoryFilter={categoryFilter}
+              categoryFilter={effectiveCategoryFilter}
               onClearCategory={() => setCategoryFilter('all')}
               onSelectIssue={selectIssue}
               onJumpToMap={() => setActiveTab('map')}
