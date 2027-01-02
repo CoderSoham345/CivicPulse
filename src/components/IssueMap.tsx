@@ -10,6 +10,9 @@ import { computeWardMetrics, getWardChoroplethColor } from '../utils/wardMetrics
 import { EmptyState } from './EmptyState';
 import { groupNearby, type ViewportBounds } from '../utils/viewport';
 import { formatAccuracy, getGeolocationErrorMessage } from '../utils/geolocation';
+import { buildInspectionRoute } from '../utils/inspectionRoute';
+import { TourControls } from './TourControls';
+import { MAP_API_KEY } from '../utils/mapTiles';
 
 interface IssueMapProps {
   issues: CivicIssue[];
@@ -69,6 +72,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const heatmapLayerRef = useRef<WeightedHeatmapLayer | null>(null);
   const pickedMarkerRef = useRef<L.Marker | null>(null);
   const userLocationLayerRef = useRef<L.LayerGroup | null>(null);
+  const tourLayerRef = useRef<L.LayerGroup | null>(null);
   const tileFallbackAttemptedRef = useRef(false);
   const isOnlineRef = useRef(isOnline);
   const wasOfflineRef = useRef(!isOnline);
@@ -460,6 +464,103 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     );
   };
 
+  const [tourActive, setTourActive] = useState(false);
+  const [tourIndex, setTourIndex] = useState(0);
+  const [tourPlaying, setTourPlaying] = useState(false);
+  const [tourRoute, setTourRoute] = useState<CivicIssue[]>([]);
+
+  const clearTourLayer = () => {
+    tourLayerRef.current?.remove();
+    tourLayerRef.current = null;
+  };
+
+  const exitTour = () => {
+    setTourActive(false);
+    setTourPlaying(false);
+    setTourIndex(0);
+    setTourRoute([]);
+    clearTourLayer();
+  };
+
+  const startTour = () => {
+    const map = mapInstanceRef.current;
+    const center = map
+      ? { lat: map.getCenter().lat, lng: map.getCenter().lng }
+      : undefined;
+    const route = buildInspectionRoute(issues, selectedIssueId, center);
+    setTourRoute(route);
+    setTourIndex(0);
+    setTourPlaying(false);
+    setTourActive(true);
+    if (route[0]) onSelectIssue(route[0]);
+  };
+
+  const goToStop = (nextIndex: number) => {
+    if (nextIndex < 0 || nextIndex >= tourRoute.length) return;
+    setTourIndex(nextIndex);
+    onSelectIssue(tourRoute[nextIndex]);
+  };
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!tourActive || !map) {
+      clearTourLayer();
+      return;
+    }
+    clearTourLayer();
+    const layer = L.layerGroup();
+    const points = tourRoute.map(issue => [issue.lat, issue.lng] as [number, number]);
+    if (points.length > 1) {
+      L.polyline(points, {
+        color: '#67e8f9',
+        weight: 3,
+        opacity: 0.85,
+        dashArray: '6 8',
+        interactive: false
+      }).addTo(layer);
+    }
+    tourRoute.forEach((issue, index) => {
+      L.circleMarker([issue.lat, issue.lng], {
+        radius: index === tourIndex ? 9 : 6,
+        color: '#ecfeff',
+        weight: 2,
+        fillColor: index === tourIndex ? '#0891b2' : '#155e75',
+        fillOpacity: 0.95,
+        interactive: false
+      })
+        .bindTooltip(String(index + 1), { permanent: true, direction: 'center', className: 'inspection-stop-label' })
+        .addTo(layer);
+    });
+    layer.addTo(map);
+    tourLayerRef.current = layer;
+    const stop = tourRoute[tourIndex];
+    if (stop) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      map.flyTo([stop.lat, stop.lng], Math.max(map.getZoom(), 14), {
+        duration: reduceMotion ? 0 : 1.1,
+        animate: !reduceMotion
+      });
+    }
+    return () => {
+      layer.remove();
+      if (tourLayerRef.current === layer) tourLayerRef.current = null;
+    };
+  }, [tourActive, tourRoute, tourIndex]);
+
+  useEffect(() => {
+    if (!tourActive || !tourPlaying || tourRoute.length === 0) return;
+    if (tourIndex >= tourRoute.length - 1) {
+      setTourPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const next = tourIndex + 1;
+      setTourIndex(next);
+      onSelectIssue(tourRoute[next]);
+    }, 2800);
+    return () => window.clearTimeout(timer);
+  }, [tourActive, tourPlaying, tourIndex, tourRoute, onSelectIssue]);
+
   const handleResetToMumbai = () => {
     mapInstanceRef.current?.flyTo(MUMBAI_CENTER, 12, { duration: 1.2 });
   };
@@ -625,6 +726,29 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           onReset={onResetFilters}
           className="absolute inset-0 z-20 flex items-center p-4 pointer-events-none"
         />
+        {!tourActive && !isPickingLocation && (
+          <button
+            type="button"
+            onClick={startTour}
+            aria-label="Start route inspection of critical and high incidents"
+            className="absolute top-3 right-3 z-30 inline-flex items-center gap-1.5 bg-slate-950/90 backdrop-blur-md hover:bg-slate-800 text-cyan-200 text-xs font-bold px-3 py-2 rounded-xl shadow-2xl border border-cyan-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          >
+            Inspect route
+          </button>
+        )}
+        {tourActive && (
+          <TourControls
+            index={tourIndex}
+            total={tourRoute.length}
+            playing={tourPlaying}
+            title={tourRoute[tourIndex]?.title ?? ''}
+            onPrevious={() => goToStop(tourIndex - 1)}
+            onNext={() => goToStop(tourIndex + 1)}
+            onTogglePlay={() => setTourPlaying(playing => !playing)}
+            onExit={exitTour}
+          />
+        )}
+
         {/* Floating locate / reset controls */}
         <div className="absolute bottom-10 right-4 z-30 flex flex-col items-end gap-2">
           <button

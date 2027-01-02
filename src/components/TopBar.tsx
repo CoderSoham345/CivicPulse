@@ -1,13 +1,8 @@
- fix/38-accessible-incident-feed
 import React, { useRef, useEffect, useState } from 'react';
-import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell } from 'lucide-react';
+import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff, X } from 'lucide-react';
 
-import React, { useRef, useEffect } from 'react';
-import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff } from 'lucide-react';
- main
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { TIMEFRAMES, type Timeframe } from '../utils/viewState';
-import { X } from 'lucide-react';
 
 interface TopBarProps {
   searchQuery: string;
@@ -19,11 +14,9 @@ interface TopBarProps {
   severityFilter: string;
   onSeverityChange: (s: string) => void;
   onOpenReportModal: () => void;
- fix/38-accessible-incident-feed
   resultAnnouncement: string;
 
   isOnline?: boolean;
- main
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -36,11 +29,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   severityFilter,
   onSeverityChange,
   onOpenReportModal,
- fix/38-accessible-incident-feed
-  resultAnnouncement
+  resultAnnouncement,
 
   isOnline = true
- main
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -83,7 +74,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           <h1 className="text-lg font-black text-slate-100 tracking-tight">
             Civic Intelligence Command Center
           </h1>
- feat/pwa-offline-support
           {isOnline ? (
             <span
               role="status"
@@ -110,7 +100,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             SYSTEM ONLINE • 24 WARDS ACTIVE
           </span>
- main
         </div>
         <p className="text-xs text-slate-400 font-medium">
           Hyperlocal Mumbai Civic Issue, Pothole & Waterlogging Tracker
