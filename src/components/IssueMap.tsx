@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
 import { Radio, Layers, Flame, MapPin, WifiOff, Crosshair, Map as MapIcon } from 'lucide-react';
+import { MAP_API_KEY, MUMBAI_CENTER } from '../utils/mapTiles';
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
 import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../utils/sanitize';
 import { MUMBAI_WARDS_GEOJSON, WardFeatureProperties } from '../data/mumbaiWardsGeo';
@@ -21,8 +22,6 @@ interface IssueMapProps {
   selectedCategoryFilter: CategoryFilter;
   onCategoryChange: (category: CategoryFilter) => void;
   onSelectIssue: (issue: CivicIssue) => void;
-  isPickingLocation: boolean;
-  onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
   isOnline?: boolean;
   viewportBounds: ViewportBounds | null;
@@ -32,8 +31,6 @@ interface IssueMapProps {
 
 const matchesCategory = (issue: CivicIssue, filter: CategoryFilter) =>
   filter === 'all' || issue.category === filter;
-
-const MUMBAI_CENTER: [number, number] = [19.1136, 72.9062];
 
 const CATEGORY_COLORS: Record<string, string> = {
   pothole: '#f59e0b',     // Amber
@@ -53,8 +50,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   selectedCategoryFilter,
   onCategoryChange,
   onSelectIssue,
-  isPickingLocation,
-  onPickLocation,
   pickedLocation,
   isOnline = true,
   viewportBounds,
@@ -96,7 +91,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     style === 'satellite'
       ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
       : `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
-
   // Initialize Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -196,25 +190,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     }
   }, [isOnline, mapStyle, apiKey]);
 
-  // Handle Map click for location picking
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map) return;
-
-    map.off('click');
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      if (isPickingLocation) {
-        onPickLocation(e.latlng.lat, e.latlng.lng);
-      }
-    });
-
-    if (isPickingLocation) {
-      map.getContainer().style.cursor = 'crosshair';
-    } else {
-      map.getContainer().style.cursor = '';
-    }
-  }, [isPickingLocation, onPickLocation]);
-
   // Handle picked marker preview
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -289,7 +264,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           );
 
           layer.on('click', (e: L.LeafletMouseEvent) => {
-            if (isPickingLocation) return;
             L.DomEvent.stopPropagation(e);
             if (onSelectWard) {
               onSelectWard(selectedWard === wardName ? 'All Wards' : wardName);
@@ -301,7 +275,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     geoLayer.bringToBack();
     wardGeoLayerRef.current = geoLayer;
-  }, [allIssues, issues, showWardChoropleth, selectedWard, onSelectWard, isPickingLocation]);
+  }, [allIssues, issues, showWardChoropleth, selectedWard, onSelectWard]);
 
   // Render filtered pins and weighted heatmap points.
   useEffect(() => {
@@ -343,7 +317,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           });
         });
         marker.on('click', () => {
-          if (isPickingLocation) { onPickLocation(center[0], center[1]); return; }
           if (map.getZoom() < map.getMaxZoom()) {
             map.setView(center, Math.min(map.getMaxZoom(), map.getZoom() + 2));
           } else {
@@ -395,7 +368,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
       layerGroup.addLayer(circleMarker);
     });
-  }, [issues, selectedIssueId, onSelectIssue, selectedCategoryFilter, displayMode, zoom, isPickingLocation, onPickLocation]);
+  }, [issues, selectedIssueId, onSelectIssue, selectedCategoryFilter, displayMode, zoom]);
 
   // A restored or externally selected issue is focused once its map exists.
   // If filters hide it, keep the inspector open without panning to a hidden
@@ -599,8 +572,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           </div>
         )}
 
-
-        {!isPickingLocation && (areaChanged || viewportBounds) && (
+        {(areaChanged || viewportBounds) && (
           <div className="absolute top-3 left-3 right-12 z-30 flex flex-wrap items-center gap-2 pointer-events-none">
             {areaChanged && (
               <button type="button" className="pointer-events-auto bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow border border-cyan-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
@@ -621,7 +593,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
         )}
 
         <EmptyState
-          show={!isPickingLocation && !issues.some(i => matchesCategory(i, selectedCategoryFilter))}
+          show={!issues.some(i => matchesCategory(i, selectedCategoryFilter))}
           onReset={onResetFilters}
           className="absolute inset-0 z-20 flex items-center p-4 pointer-events-none"
         />
@@ -663,12 +635,6 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             </button>
           </div>
         )}
-        {isPickingLocation && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-35 bg-cyan-600/95 backdrop-blur-md text-white px-5 py-2.5 rounded-full shadow-2xl border border-cyan-300/50 text-xs font-bold flex items-center gap-2 animate-pulse">
-            <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
-            Click anywhere on the Mumbai map to place your incident pin
-          </div>
-        )}
       </div>
 
       {/* Bottom Live Ticker Strip */}
@@ -683,7 +649,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
           {isOnline ? 'Live Ticker' : 'Local Data'}
         </span>
         <span className="truncate text-slate-300">
-          {issues.length ? '• Recent Incident: ' + issues[0].title + ' reported at ' + issues[0].ward + ' (' + issues[0].landmark + ')' : 'No incidents match the filters.'} • SWoC Contributor branch active.
+          {issues.length ? `• Recent Incident: ${issues[0].title} reported at ${issues[0].ward} (${issues[0].landmark})` : 'No incidents match the filters.'} • SWoC Contributor branch active.
         </span>
       </div>
     </div>

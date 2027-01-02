@@ -62,7 +62,6 @@ npm install --legacy-peer-deps
 npm run dev
 ```
 
- docs/50-architecture-diagram
 ---
 
 ## Architecture & Data Flow
@@ -89,7 +88,6 @@ Data flow:
 - DetailPanel shows one issue in detail.
 - Map uses MapTiler, with CARTO as fallback.
 
- feat/pwa-offline-support
 ---
 
 ## 📱 Progressive Web App (PWA) & Offline Support
@@ -190,5 +188,3 @@ npm test
 npm run lint
 npm run build
 ```
- main
- main
