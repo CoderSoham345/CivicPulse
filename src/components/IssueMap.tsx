@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
 import { Radio, Layers, Flame, MapPin, WifiOff, Crosshair, Map as MapIcon } from 'lucide-react';
+import { MAP_API_KEY } from '../utils/mapTiles';
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
 import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../utils/sanitize';
 import { MUMBAI_WARDS_GEOJSON, WardFeatureProperties } from '../data/mumbaiWardsGeo';
@@ -10,6 +11,7 @@ import { computeWardMetrics, getWardChoroplethColor } from '../utils/wardMetrics
 import { EmptyState } from './EmptyState';
 import { groupNearby, type ViewportBounds } from '../utils/viewport';
 import { formatAccuracy, getGeolocationErrorMessage } from '../utils/geolocation';
+import { shouldPulseCriticalPin } from '../utils/criticalPulse';
 
 interface IssueMapProps {
   issues: CivicIssue[];
@@ -367,6 +369,24 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       const isSelected = issue.id === selectedIssueId;
       const color = CATEGORY_COLORS[issue.category] || '#06b6d4';
       const radius = Math.max(8, Math.min(22, 8 + issue.upvotes / 3));
+      const pinRadius = isSelected ? radius + 5 : radius;
+
+      // Decorative ring only. The circle marker below keeps the original click target.
+      if (shouldPulseCriticalPin(issue)) {
+        const ringSize = Math.round(pinRadius * 2 + 18);
+        const ringIcon = L.divIcon({
+          className: 'critical-radar-pulse',
+          html: '<span class="critical-radar-ring" aria-hidden="true"></span>',
+          iconSize: [ringSize, ringSize],
+          iconAnchor: [ringSize / 2, ringSize / 2],
+        });
+        layerGroup.addLayer(L.marker([issue.lat, issue.lng], {
+          icon: ringIcon,
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: -200,
+        }));
+      }
 
       const circleMarker = L.circleMarker([issue.lat, issue.lng], {
         radius: isSelected ? radius + 5 : radius,

@@ -1,4 +1,48 @@
 @import "tailwindcss";
+
+/* Unresolved critical map pins: rose radar ring. The ring ignores pointer events
+   so the existing circle-marker hitbox and map panning stay unchanged. */
+@keyframes radar-pulse {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.leaflet-marker-icon.critical-radar-pulse,
+.critical-radar-pulse {
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+.critical-radar-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 63, 94, 0.95);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+  animation: radar-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .critical-radar-ring {
+    animation: none;
+    transform: scale(1.28);
+    opacity: 0.95;
+  }
+}
  fix/52-error-boundary
 
 
