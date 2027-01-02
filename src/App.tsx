@@ -15,6 +15,10 @@ import { createIssueApi, newId } from './utils/api';
 
  main
 import { INITIAL_ISSUES } from './data/seedIssues';
+ fix/52-error-boundary
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+ main
  main
  main
 import { Sidebar } from './components/Sidebar';
@@ -55,10 +59,35 @@ const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
  main
 
 export default function App() {
+ fix/52-error-boundary
+  return (
+    <ErrorBoundary onReset={() => localStorage.removeItem(STORAGE_KEY)}>
+      <Dashboard />
+    </ErrorBoundary>
+  );
+}
+
+function Dashboard() {
+  const [issues, setIssues] = useState<CivicIssue[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load issues', e);
+    }
+    return INITIAL_ISSUES;
+  });
+
   const [api] = useState(() => createIssueApi());
   const [issues, setIssues] = useState(api.snapshot);
   const [mode, setMode] = useState(api.mode);
   const [apiError, setApiError] = useState('');
+ main
  main
 
   const isOnline = useOnlineStatus();

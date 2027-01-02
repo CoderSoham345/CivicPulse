@@ -75,6 +75,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
  feat/48-copy-ward-coordinates
   // Clear the copy message after a short time
 
+ fix/52-error-boundary
+
  feat/pwa-offline-support
 
  fix/38-accessible-incident-feed
@@ -91,6 +93,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
   }, [selectedIssue?.id]);
  main
 
+ main
  main
  main
  main
@@ -116,6 +119,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+ fix/52-error-boundary
+
  feat/48-copy-ward-coordinates
 
  fix/38-accessible-incident-feed
@@ -124,6 +129,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
 
   // Escape is handled centrally by App so dialogs take precedence.
+ main
  main
  main
  main

@@ -1,8 +1,14 @@
 @import "tailwindcss";
+ fix/52-error-boundary
+
+
+ main
 :where(button, input, select, textarea, a[href]):focus-visible {
   outline: 2px solid var(--color-cyan-400);
   outline-offset: 2px;
 }
+ fix/52-error-boundary
+
  feat/48-copy-ward-coordinates
 
  fix/38-accessible-incident-feed
@@ -10,6 +16,7 @@
  feat/pwa-offline-support
 
 
+ main
  main
  main
  main
