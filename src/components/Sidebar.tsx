@@ -4,13 +4,14 @@ import { Map, BarChart3, ClipboardList, Building2, Kanban, GitPullRequest, Flame
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  issueCount?: number;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, issueCount }) => {
   const navItems = [
     { id: 'map', label: 'Spatial Live Map', icon: Map, badge: 'Live' },
     { id: 'analytics', label: 'Ward Analytics', icon: BarChart3 },
-    { id: 'feed', label: 'Live Incident Feed', icon: ClipboardList, count: '12' },
+    { id: 'feed', label: 'Live Incident Feed', icon: ClipboardList, count: String(issueCount ?? 12) },
     { id: 'leaderboards', label: 'Ward Leaderboards', icon: Building2 },
     { id: 'dispatch', label: 'Dispatch & Resolutions', icon: Kanban },
     { id: 'audit', label: 'Audit & PR Review', icon: GitPullRequest, badge: 'SWoC' },
