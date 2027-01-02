@@ -90,6 +90,16 @@ def test_cors(client):
     assert res.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
+def test_resolution_time_tracks_status_transitions(client):
+    client.post("/issues", json=report())
+    path = "/issues/issue-test/status"
+    resolved = client.patch(path, json={"status": "resolved"}).json()
+    again = client.patch(path, json={"status": "resolved"}).json()
+    assert resolved["resolvedAt"] == again["resolvedAt"]
+    reopened = client.patch(path, json={"status": "verified"}).json()
+    assert "resolvedAt" not in reopened
+
+
 @pytest.mark.parametrize("bad_url", [
     "javascript:alert(1)",
     "JAVASCRIPT:alert(1)",
