@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -107,6 +107,19 @@ class Issue(Report):
     comments: list[Comment] = Field(default_factory=list)
 
 
+class HealthStatus(BaseModel):
+    status: Literal["ok"]
+    issues: Annotated[int, Field(ge=0)]
+
+
+class WardStats(BaseModel):
+    ward: str
+    total: Annotated[int, Field(ge=0)]
+    resolved: Annotated[int, Field(ge=0)]
+    pending: Annotated[int, Field(ge=0)]
+    critical: Annotated[int, Field(ge=0)]
+
+
 def create_app(db_path: str | Path | None = None) -> FastAPI:
     database = Path(db_path or os.environ.get("CIVICPULSE_DB", ROOT / "civicpulse.sqlite3"))
 
@@ -152,11 +165,91 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         db.execute("UPDATE issues SET data = ? WHERE id = ?", (json.dumps(issue), issue["id"]))
         return issue
 
-    @api.get("/issues", response_model=list[Issue], response_model_exclude_none=True)
-    def list_issues():
+    @api.get("/health", response_model=HealthStatus)
+    def health():
         with transaction() as db:
-            return sorted((json.loads(row[0]) for row in db.execute("SELECT data FROM issues")),
-                          key=lambda item: item["createdAt"], reverse=True)
+            count = db.execute("SELECT COUNT(*) FROM issues").fetchone()[0]
+            return {"status": "ok", "issues": count}
+
+    @api.get("/stats/wards", response_model=list[WardStats])
+    def ward_stats():
+        with transaction() as db:
+            rows = db.execute(
+                """
+                SELECT
+                    json_extract(data, '$.ward') AS ward,
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN json_extract(data, '$.status') = 'resolved' THEN 1 ELSE 0 END) AS resolved,
+                    SUM(CASE WHEN json_extract(data, '$.status') != 'resolved' THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN json_extract(data, '$.status') != 'resolved'
+                              AND json_extract(data, '$.severity') = 'critical' THEN 1 ELSE 0 END) AS critical
+                FROM issues
+                GROUP BY ward
+                ORDER BY total DESC, ward ASC
+                """
+            ).fetchall()
+            return [
+                {
+                    "ward": row[0],
+                    "total": row[1],
+                    "resolved": row[2],
+                    "pending": row[3],
+                    "critical": row[4],
+                }
+                for row in rows
+            ]
+
+    @api.get("/issues", response_model=list[Issue], response_model_exclude_none=True)
+    def list_issues(
+        ward: Text | None = None,
+        category: Literal["pothole", "waterlogging", "streetlight", "drainage", "garbage"] | None = None,
+        severity: Literal["low", "medium", "high", "critical"] | None = None,
+        status: Status | None = None,
+        q: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None,
+        limit: Annotated[int | None, Query(ge=1, le=200)] = None,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ):
+        clauses: list[str] = []
+        params: list[object] = []
+
+        if ward is not None:
+            clauses.append("json_extract(data, '$.ward') = ?")
+            params.append(ward)
+        if category is not None:
+            clauses.append("json_extract(data, '$.category') = ?")
+            params.append(category)
+        if severity is not None:
+            clauses.append("json_extract(data, '$.severity') = ?")
+            params.append(severity)
+        if status is not None:
+            clauses.append("json_extract(data, '$.status') = ?")
+            params.append(status)
+        if q is not None:
+            escaped_q = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped_q}%"
+            clauses.append(
+                "(LOWER(json_extract(data, '$.title')) LIKE ? ESCAPE '\\' "
+                "OR LOWER(json_extract(data, '$.description')) LIKE ? ESCAPE '\\' "
+                "OR LOWER(json_extract(data, '$.landmark')) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([like, like, like])
+
+        where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+        sql = f"SELECT data FROM issues {where}ORDER BY json_extract(data, '$.createdAt') DESC"
+        if limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+        elif offset > 0:
+            sql += " LIMIT -1 OFFSET ?"
+            params.append(offset)
+
+        with transaction() as db:
+            return [json.loads(row[0]) for row in db.execute(sql, params)]
+
+    @api.get("/issues/{issue_id}", response_model=Issue, response_model_exclude_none=True)
+    def get_issue(issue_id: Identifier):
+        with transaction() as db:
+            return get(db, issue_id)
 
     @api.post("/issues", status_code=201, response_model=Issue, response_model_exclude_none=True)
     def create_issue(report: Report):

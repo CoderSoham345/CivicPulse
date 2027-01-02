@@ -175,4 +175,28 @@ describe('optional issue API', () => {
     expect(api.mode()).toBe('server');
     expect(api.snapshot()).toHaveLength(12);
   });
+
+  it('supports query filtering, getById, and health checks in server and local modes', async () => {
+    const storage = memory();
+    const localApi = createIssueApi('', storage, vi.fn());
+    const localMatch = await localApi.query({ ward: 'L Ward (Kurla)', limit: 1 });
+    expect(localMatch).toHaveLength(1);
+    expect(localMatch[0].ward).toBe('L Ward (Kurla)');
+    expect((await localApi.getById('issue-1'))?.id).toBe('issue-1');
+    expect(await localApi.health()).toEqual({ status: 'ok', issues: 12 });
+
+    const filtered = [INITIAL_ISSUES[1]];
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(json(INITIAL_ISSUES))
+      .mockResolvedValueOnce(json(filtered))
+      .mockResolvedValueOnce(json(INITIAL_ISSUES[0]))
+      .mockResolvedValueOnce(json({ status: 'ok', issues: 12 }));
+    const serverApi = createIssueApi('http://api.test', storage, fetcher);
+
+    const serverFiltered = await serverApi.query({ ward: 'L Ward (Kurla)', category: 'waterlogging', limit: 5, offset: 0 });
+    expect(serverFiltered).toEqual(filtered);
+    expect(fetcher.mock.calls[1][0]).toBe('http://api.test/issues?ward=L+Ward+%28Kurla%29&category=waterlogging&limit=5');
+    expect(await serverApi.getById('issue-1')).toEqual(INITIAL_ISSUES[0]);
+    expect(await serverApi.health()).toEqual({ status: 'ok', issues: 12 });
+  });
 });
