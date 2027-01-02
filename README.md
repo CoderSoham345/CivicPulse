@@ -153,7 +153,7 @@ and upvotes across browser sessions, start the optional API from the repository 
 python -m venv .venv
 # macOS/Linux:
 source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
