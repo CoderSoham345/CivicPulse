@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell } from 'lucide-react';
+import { Search, MapPin, Calendar, AlertCircle, PlusCircle, Bell, WifiOff } from 'lucide-react';
 import { MUMBAI_WARDS } from '../data/seedIssues';
 import { TIMEFRAMES, type Timeframe } from '../utils/viewState';
 
@@ -13,6 +13,7 @@ interface TopBarProps {
   severityFilter: string;
   onSeverityChange: (s: string) => void;
   onOpenReportModal: () => void;
+  isOnline?: boolean;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -24,7 +25,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onTimeframeChange,
   severityFilter,
   onSeverityChange,
-  onOpenReportModal
+  onOpenReportModal,
+  isOnline = true
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,10 +51,34 @@ export const TopBar: React.FC<TopBarProps> = ({
           <h1 className="text-lg font-black text-slate-100 tracking-tight">
             Civic Intelligence Command Center
           </h1>
+ feat/pwa-offline-support
+          {isOnline ? (
+            <span
+              role="status"
+              aria-live="polite"
+              title="Browser reports network connectivity. Incident data is stored locally."
+              className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              ONLINE • 24 WARDS
+            </span>
+          ) : (
+            <span
+              role="status"
+              aria-live="polite"
+              title="No internet connection. Viewing and editing locally stored reports."
+              className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 shadow-sm"
+            >
+              <WifiOff className="w-3 h-3 text-amber-400 shrink-0" />
+              OFFLINE MODE • LOCAL DATA
+            </span>
+          )}
+
           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             SYSTEM ONLINE • 24 WARDS ACTIVE
           </span>
+ main
         </div>
         <p className="text-xs text-slate-400 font-medium">
           Hyperlocal Mumbai Civic Issue, Pothole & Waterlogging Tracker

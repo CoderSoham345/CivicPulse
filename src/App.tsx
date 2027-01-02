@@ -27,6 +27,9 @@ import { DispatchKanbanView } from './components/DispatchKanbanView';
 import { AuditPrView } from './components/AuditPrView';
  feat/15-photo-upload-preview
 import { parseViewState, serializeViewState } from './utils/viewState';
+ feat/pwa-offline-support
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+
 import { persistReport } from './utils/reportStorage';
 
  feat/13-optional-fastapi-backend
@@ -35,6 +38,7 @@ import { parseLoadingViewState, reconcileLoadedView, serializeViewState } from '
 import { matchesTimeframe, parseViewState, serializeViewState } from './utils/viewState';
 
 import { withinViewport, type ViewportBounds } from './utils/viewport';
+ main
  main
 
 const STORAGE_KEY = 'civicpulse_mumbai_command_center_v3';
@@ -46,6 +50,7 @@ export default function App() {
   const [mode, setMode] = useState(api.mode);
   const [apiError, setApiError] = useState('');
 
+  const isOnline = useOnlineStatus();
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isInspectorPending, startInspectorTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<string>('map');
@@ -309,6 +314,7 @@ const closeInspector = () => {
           severityFilter={severityFilter}
           onSeverityChange={setSeverityFilter}
           onOpenReportModal={() => setIsReportModalOpen(true)}
+          isOnline={isOnline}
         />
 
         {/* Dynamic View Body */}
@@ -344,6 +350,9 @@ const closeInspector = () => {
                     isPickingLocation={isPickingLocation}
                     onPickLocation={handlePickLocation}
                     pickedLocation={pickedLocation}
+ feat/pwa-offline-support
+                    isOnline={isOnline}
+
  feat/8-viewport-clustering
                     viewportBounds={viewportBounds}
                     onSearchArea={setViewportBounds}
@@ -353,6 +362,7 @@ const closeInspector = () => {
                     onCategoryChange={setCategoryFilter}
 
                     onResetFilters={resetFilters}
+ main
  main
  main
                   />

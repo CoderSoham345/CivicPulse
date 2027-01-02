@@ -2,7 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
+ feat/pwa-offline-support
+import { Radio, Layers, Flame, MapPin, WifiOff } from 'lucide-react';
+
 import { Radio, Layers, Flame, MapPin, Map as MapIcon } from 'lucide-react';
+ main
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
  feat/24-ward-geojson-choropleth
 import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../utils/sanitize';
@@ -28,6 +32,9 @@ interface IssueMapProps {
   isPickingLocation: boolean;
   onPickLocation: (lat: number, lng: number) => void;
   pickedLocation?: { lat: number; lng: number } | null;
+ feat/pwa-offline-support
+  isOnline?: boolean;
+
  feat/8-viewport-clustering
   viewportBounds: ViewportBounds | null;
   onSearchArea: (bounds: ViewportBounds | null) => void;
@@ -37,6 +44,7 @@ interface IssueMapProps {
   onCategoryChange: (category: IssueCategory | 'all') => void;
 
   onResetFilters: () => void;
+ main
  main
  main
 }
@@ -65,6 +73,9 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   isPickingLocation,
   onPickLocation,
   pickedLocation,
+ feat/pwa-offline-support
+  isOnline = true
+
  feat/8-viewport-clustering
   viewportBounds,
   onSearchArea
@@ -75,6 +86,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   onResetFilters
  main
  main
+ main
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -83,15 +95,27 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   const wardGeoLayerRef = useRef<L.GeoJSON<WardFeatureProperties> | null>(null);
   const heatmapLayerRef = useRef<WeightedHeatmapLayer | null>(null);
   const pickedMarkerRef = useRef<L.Marker | null>(null);
+  const tileFallbackAttemptedRef = useRef(false);
+  const isOnlineRef = useRef(isOnline);
+  const wasOfflineRef = useRef(!isOnline);
+  const activeTileUrlRef = useRef<string | null>(null);
 
   const [areaChanged, setAreaChanged] = useState(false);
   const [zoom, setZoom] = useState(12);
   const initialBounds = useRef(viewportBounds);
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite'>('dark');
   const [displayMode, setDisplayMode] = useState<'pins' | 'heatmap' | 'both'>('both');
+ feat/pwa-offline-support
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
+
   const [showWardChoropleth, setShowWardChoropleth] = useState<boolean>(true);
+ main
 
   const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
+  const getTileUrl = (style: 'dark' | 'satellite') =>
+    style === 'satellite'
+      ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
+      : `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
 
   // Initialize Map
   useEffect(() => {
@@ -105,17 +129,31 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       zoomControl: false
     });
 
-    // Primary MapTiler dark vector tile with CARTO fallback
-    const tileUrl = `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
+    // Primary MapTiler dark vector tile with single graceful CARTO fallback
+    const tileUrl = getTileUrl('dark');
+    activeTileUrlRef.current = tileUrl;
     const tileLayer = L.tileLayer(tileUrl, {
       attribution: '&copy; MapTiler &copy; OpenStreetMap contributors',
       maxZoom: 19,
-      errorTileUrl: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    });
+
+    tileLayer.on('tileload', () => {
+      setTilesUnavailable(false);
     });
 
     tileLayer.on('tileerror', () => {
-      // Graceful fallback to CARTO dark tiles
-      tileLayer.setUrl('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png');
+      if (!isOnlineRef.current) {
+        setTilesUnavailable(true);
+        return;
+      }
+      if (!tileFallbackAttemptedRef.current) {
+        tileFallbackAttemptedRef.current = true;
+        const fallbackUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+        activeTileUrlRef.current = fallbackUrl;
+        tileLayer.setUrl(fallbackUrl);
+        return;
+      }
+      setTilesUnavailable(true);
     });
 
     tileLayer.addTo(map);
@@ -145,20 +183,37 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       wardGeoLayerRef.current = null;
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
+      activeTileUrlRef.current = null;
     };
   }, [apiKey]);
 
-  // Handle base map style (Dark / Satellite)
+  // Synchronize base map style and connectivity state without duplicate setUrl() calls
   useEffect(() => {
+    isOnlineRef.current = isOnline;
+    if (!isOnline) {
+      wasOfflineRef.current = true;
+      setTilesUnavailable(true);
+      return;
+    }
+
     const tileLayer = tileLayerRef.current;
     if (!tileLayer) return;
 
-    if (mapStyle === 'satellite') {
-      tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`);
-    } else {
-      tileLayer.setUrl(`https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`);
+    const reconnecting = wasOfflineRef.current;
+    wasOfflineRef.current = false;
+
+    const nextUrl = getTileUrl(mapStyle);
+    tileFallbackAttemptedRef.current = false;
+    setTilesUnavailable(false);
+
+    if (activeTileUrlRef.current !== nextUrl) {
+      activeTileUrlRef.current = nextUrl;
+      tileLayer.setUrl(nextUrl);
+    } else if (reconnecting) {
+      tileLayer.redraw();
     }
-  }, [mapStyle, apiKey]);
+  }, [isOnline, mapStyle, apiKey]);
 
   // Handle Map click for location picking
   useEffect(() => {
@@ -391,9 +446,21 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       <div className="px-5 py-3.5 border-b border-slate-800/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-950/40">
         <div>
           <h2 className="text-sm font-extrabold text-slate-100 flex items-center gap-2">
-            <Radio className="w-4 h-4 text-cyan-400 animate-pulse" /> Mumbai Live Spatial Map & Density Hotspots
+            {isOnline ? (
+              <>
+                <Radio className="w-4 h-4 text-cyan-400 animate-pulse" /> Mumbai Live Spatial Map & Density Hotspots
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-4 h-4 text-amber-400" /> Mumbai Spatial Map (Offline Local Data)
+              </>
+            )}
           </h2>
-          <p className="text-[11px] text-slate-400">MapTiler dark vector & hybrid tiles with zero-setup CARTO fallback</p>
+          <p className="text-[11px] text-slate-400">
+            {isOnline
+              ? 'MapTiler dark vector & hybrid tiles with zero-setup CARTO fallback'
+              : 'Live map tiles unavailable offline — incident pins and local data remain usable'}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -485,6 +552,26 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       <div className="relative flex-1 w-full bg-slate-950">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
 
+ feat/pwa-offline-support
+        {(!isOnline || tilesUnavailable) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-30 bg-slate-950/90 backdrop-blur-md border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-xl shadow-2xl text-[11px] flex items-start gap-2.5"
+          >
+            <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-300">
+                {isOnline ? 'Live map tiles temporarily unavailable' : 'You are offline — live map tiles unavailable'}
+              </p>
+              <p className="text-slate-300 leading-snug mt-0.5">
+                Locally saved incident pins, heatmap density, and report tools remain usable.
+              </p>
+            </div>
+          </div>
+        )}
+
+
  feat/8-viewport-clustering
         {!isPickingLocation && (areaChanged || viewportBounds) && (
           <div className="absolute top-3 left-3 right-12 z-30 flex flex-wrap items-center gap-2 pointer-events-none">
@@ -513,6 +600,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
         />
  main
 
+ main
         {isPickingLocation && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-35 bg-cyan-600/95 backdrop-blur-md text-white px-5 py-2.5 rounded-full shadow-2xl border border-cyan-300/50 text-xs font-bold flex items-center gap-2 animate-pulse">
             <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
@@ -523,8 +611,14 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
       {/* Bottom Live Ticker Strip */}
       <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 text-[11px] text-slate-400 flex items-center gap-3">
-        <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold uppercase tracking-wider text-[9px] border border-cyan-500/30 shrink-0">
-          Live Ticker
+        <span
+          className={`px-2 py-0.5 rounded font-bold uppercase tracking-wider text-[9px] border shrink-0 ${
+            isOnline
+              ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30'
+              : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+          }`}
+        >
+          {isOnline ? 'Live Ticker' : 'Local Data'}
         </span>
         <span className="truncate text-slate-300">
  feat/8-viewport-clustering

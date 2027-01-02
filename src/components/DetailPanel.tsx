@@ -67,6 +67,8 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
 
  fix/navigation-a11y-14
 
+ feat/pwa-offline-support
+
  feat/15-photo-upload-preview
 
   // Invalidate pending draft cleanup before the next incident can be edited.
@@ -77,6 +79,7 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     setShowEvidenceInput(false);
   }, [selectedIssue?.id]);
 
+ main
  main
  main
   // Clear the share message after a short time
@@ -100,8 +103,11 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+ feat/pwa-offline-support
+
 
   // Escape is handled centrally by App so dialogs take precedence.
+ main
  main
  main
 
@@ -290,12 +296,15 @@ export const DetailPanel: React.FC<DetailPanelProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+ feat/pwa-offline-support
+
  feat/15-photo-upload-preview
 
  fix/navigation-a11y-14
 
  main
 
+ main
       </div>
 
       <p className="text-xs text-slate-400 flex items-center gap-2">

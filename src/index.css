@@ -3,6 +3,10 @@
   outline: 2px solid var(--color-cyan-400);
   outline-offset: 2px;
 }
+ feat/pwa-offline-support
+
+
+ main
 
 @media print {
   /* Page setup: scope A4 portrait page box exclusively when the map tab marker is present */
