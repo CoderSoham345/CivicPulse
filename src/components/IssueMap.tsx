@@ -2,20 +2,58 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { CivicIssue } from '../types/issue';
 import type { CategoryFilter } from '../utils/viewState';
+ fix/location-picker
 import { Radio, Layers, Flame, MapPin } from 'lucide-react';
 import { createDarkTileLayer, DARK_TILE_URL, MAP_API_KEY, MUMBAI_CENTER } from '../utils/mapTiles';
+
+ feat/pwa-offline-support
+import { Radio, Layers, Flame, MapPin, WifiOff } from 'lucide-react';
+
+import { Radio, Layers, Flame, MapPin, Map as MapIcon } from 'lucide-react';
+ main
+ main
 import { getHeatmapPoints, WeightedHeatmapLayer } from '../utils/heatmap';
+ feat/24-ward-geojson-choropleth
+import { buildIssuePopupHtml, buildIssueTooltipHtml, escapeHtml } from '../utils/sanitize';
+import { MUMBAI_WARDS_GEOJSON, WardFeatureProperties } from '../data/mumbaiWardsGeo';
+import { computeWardMetrics, getWardChoroplethColor } from '../utils/wardMetrics';
+
 import { buildIssuePopupHtml, buildIssueTooltipHtml } from '../utils/sanitize';
+import { EmptyState } from './EmptyState';
+
+import { groupNearby, type ViewportBounds } from '../utils/viewport';
+ main
 
 interface IssueMapProps {
   issues: CivicIssue[];
+  allIssues?: CivicIssue[];
   selectedIssueId: string | null;
+  selectedWard?: string;
+  onSelectWard?: (ward: string) => void;
   focusSelectedIssue: boolean;
   selectedCategoryFilter: CategoryFilter;
   onCategoryChange: (category: CategoryFilter) => void;
   onSelectIssue: (issue: CivicIssue) => void;
   pickedLocation?: { lat: number; lng: number } | null;
+ feat/pwa-offline-support
+  isOnline?: boolean;
+
+ feat/8-viewport-clustering
+  viewportBounds: ViewportBounds | null;
+  onSearchArea: (bounds: ViewportBounds | null) => void;
+
+ feat/5-export-incidents
+  selectedCategoryFilter: IssueCategory | 'all';
+  onCategoryChange: (category: IssueCategory | 'all') => void;
+
+  onResetFilters: () => void;
+ main
+ main
+ main
 }
+
+const matchesCategory = (issue: CivicIssue, filter: CategoryFilter) =>
+  filter === 'all' || issue.category === filter;
 
 const CATEGORY_COLORS: Record<string, string> = {
   pothole: '#f59e0b',     // Amber
@@ -27,23 +65,68 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export const IssueMap: React.FC<IssueMapProps> = ({
   issues,
+  allIssues,
   selectedIssueId,
+  selectedWard = 'All Wards',
+  onSelectWard,
   focusSelectedIssue,
   selectedCategoryFilter,
   onCategoryChange,
   onSelectIssue,
+ fix/location-picker
   pickedLocation
+
+  isPickingLocation,
+  onPickLocation,
+  pickedLocation,
+ feat/pwa-offline-support
+  isOnline = true
+
+ feat/8-viewport-clustering
+  viewportBounds,
+  onSearchArea
+ feat/5-export-incidents
+  selectedCategoryFilter,
+  onCategoryChange
+
+  onResetFilters
+ main
+ main
+ main
+ main
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const wardGeoLayerRef = useRef<L.GeoJSON<WardFeatureProperties> | null>(null);
   const heatmapLayerRef = useRef<WeightedHeatmapLayer | null>(null);
   const pickedMarkerRef = useRef<L.Marker | null>(null);
+  const tileFallbackAttemptedRef = useRef(false);
+  const isOnlineRef = useRef(isOnline);
+  const wasOfflineRef = useRef(!isOnline);
+  const activeTileUrlRef = useRef<string | null>(null);
 
+  const [areaChanged, setAreaChanged] = useState(false);
+  const [zoom, setZoom] = useState(12);
+  const initialBounds = useRef(viewportBounds);
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite'>('dark');
   const [displayMode, setDisplayMode] = useState<'pins' | 'heatmap' | 'both'>('both');
+ feat/pwa-offline-support
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
 
+  const [showWardChoropleth, setShowWardChoropleth] = useState<boolean>(true);
+ main
+
+ fix/location-picker
+
+  const apiKey = import.meta.env.VITE_MAP_API_KEY || 'T7nf6Xv8AjTAihJA5Zad';
+  const getTileUrl = (style: 'dark' | 'satellite') =>
+    style === 'satellite'
+      ? `https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${apiKey}`
+      : `https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${apiKey}`;
+
+ main
   // Initialize Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -55,7 +138,37 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       zoomControl: false
     });
 
+ fix/location-picker
     const tileLayer = createDarkTileLayer();
+
+    // Primary MapTiler dark vector tile with single graceful CARTO fallback
+    const tileUrl = getTileUrl('dark');
+    activeTileUrlRef.current = tileUrl;
+    const tileLayer = L.tileLayer(tileUrl, {
+      attribution: '&copy; MapTiler &copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    });
+
+    tileLayer.on('tileload', () => {
+      setTilesUnavailable(false);
+    });
+
+    tileLayer.on('tileerror', () => {
+      if (!isOnlineRef.current) {
+        setTilesUnavailable(true);
+        return;
+      }
+      if (!tileFallbackAttemptedRef.current) {
+        tileFallbackAttemptedRef.current = true;
+        const fallbackUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+        activeTileUrlRef.current = fallbackUrl;
+        tileLayer.setUrl(fallbackUrl);
+        return;
+      }
+      setTilesUnavailable(true);
+    });
+
+ main
     tileLayer.addTo(map);
     tileLayerRef.current = tileLayer;
 
@@ -67,21 +180,73 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     const heatLayer = new WeightedHeatmapLayer().addTo(map);
     heatmapLayerRef.current = heatLayer;
 
+    if (initialBounds.current) {
+      const { south, west, north, east } = initialBounds.current;
+      map.fitBounds([[south, west], [north, east]], { animate: false });
+    }
+    setZoom(map.getZoom());
+    map.on('moveend', () => {
+      setZoom(map.getZoom());
+      setAreaChanged(true);
+    });
     mapInstanceRef.current = map;
 
     return () => {
+      wardGeoLayerRef.current?.remove();
+      wardGeoLayerRef.current = null;
       map.remove();
       mapInstanceRef.current = null;
+      tileLayerRef.current = null;
+      activeTileUrlRef.current = null;
     };
   }, []);
 
-  // Handle base map style (Dark / Satellite)
+  // Synchronize base map style and connectivity state without duplicate setUrl() calls
   useEffect(() => {
+    isOnlineRef.current = isOnline;
+    if (!isOnline) {
+      wasOfflineRef.current = true;
+      setTilesUnavailable(true);
+      return;
+    }
+
     const tileLayer = tileLayerRef.current;
     if (!tileLayer) return;
 
+ fix/location-picker
     if (mapStyle === 'satellite') {
       tileLayer.setUrl(`https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=${MAP_API_KEY}`);
+
+    const reconnecting = wasOfflineRef.current;
+    wasOfflineRef.current = false;
+
+    const nextUrl = getTileUrl(mapStyle);
+    tileFallbackAttemptedRef.current = false;
+    setTilesUnavailable(false);
+
+    if (activeTileUrlRef.current !== nextUrl) {
+      activeTileUrlRef.current = nextUrl;
+      tileLayer.setUrl(nextUrl);
+    } else if (reconnecting) {
+      tileLayer.redraw();
+    }
+  }, [isOnline, mapStyle, apiKey]);
+
+  // Handle Map click for location picking
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    map.off('click');
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      if (isPickingLocation) {
+        onPickLocation(e.latlng.lat, e.latlng.lng);
+      }
+    });
+
+    if (isPickingLocation) {
+      map.getContainer().style.cursor = 'crosshair';
+ main
     } else {
       tileLayer.setUrl(DARK_TILE_URL);
     }
@@ -112,6 +277,69 @@ export const IssueMap: React.FC<IssueMapProps> = ({
     }
   }, [pickedLocation]);
 
+  // Render Mumbai Ward GeoJSON Choropleth Layer
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (wardGeoLayerRef.current) {
+      wardGeoLayerRef.current.remove();
+      wardGeoLayerRef.current = null;
+    }
+
+    if (!showWardChoropleth) return;
+
+    const metricsByWard = new Map(
+      computeWardMetrics(allIssues ?? issues).map((m) => [m.ward, m])
+    );
+
+    const geoLayer = L.geoJSON<WardFeatureProperties>(
+      MUMBAI_WARDS_GEOJSON as GeoJSON.FeatureCollection<GeoJSON.Polygon, WardFeatureProperties>,
+      {
+        style: (feature) => {
+          const wardName = feature?.properties?.name ?? '';
+          const metric = metricsByWard.get(wardName);
+          const isSelected = selectedWard === wardName;
+          const color = getWardChoroplethColor(metric?.healthScore ?? 100, metric?.total ?? 0);
+          return {
+            color: isSelected ? '#ffffff' : color,
+            weight: isSelected ? 2.5 : 1.5,
+            opacity: isSelected ? 0.95 : 0.65,
+            fillColor: color,
+            fillOpacity: isSelected ? 0.28 : 0.14,
+            dashArray: isSelected ? undefined : '4 4',
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const wardName = feature.properties.name;
+          const metric = metricsByWard.get(wardName);
+          const health = metric?.healthScore ?? 100;
+          const resolved = metric?.resolved ?? 0;
+          const pending = metric?.pending ?? 0;
+
+          layer.bindTooltip(
+            `<div style="background: rgba(15, 23, 42, 0.95); color: #f8fafc; padding: 6px 10px; border-radius: 8px; font-size: 11px; border: 1px solid rgba(6, 182, 212, 0.35);">
+              <div style="font-weight: 700; color: #38bdf8;">${escapeHtml(wardName)}</div>
+              <div>Health: <strong>${health}%</strong> • ${resolved} resolved • ${pending} pending</div>
+            </div>`,
+            { sticky: true }
+          );
+
+          layer.on('click', (e: L.LeafletMouseEvent) => {
+            if (isPickingLocation) return;
+            L.DomEvent.stopPropagation(e);
+            if (onSelectWard) {
+              onSelectWard(selectedWard === wardName ? 'All Wards' : wardName);
+            }
+          });
+        },
+      }
+    ).addTo(map);
+
+    geoLayer.bringToBack();
+    wardGeoLayerRef.current = geoLayer;
+  }, [allIssues, issues, showWardChoropleth, selectedWard, onSelectWard, isPickingLocation]);
+
   // Render filtered pins and weighted heatmap points.
   useEffect(() => {
     const layerGroup = markersLayerRef.current;
@@ -121,12 +349,58 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
     layerGroup.clearLayers();
 
-    const filtered = issues.filter(i => selectedCategoryFilter === 'all' || i.category === selectedCategoryFilter);
+    const filtered = issues.filter(i => matchesCategory(i, selectedCategoryFilter));
     heatLayer.setPoints(displayMode === 'pins' ? [] : getHeatmapPoints(filtered));
 
     if (displayMode === 'heatmap') return;
 
-    filtered.forEach((issue) => {
+    const groups = groupNearby(filtered, issue => map.project([issue.lat, issue.lng], zoom));
+    groups.forEach(group => {
+      if (group.length > 1) {
+        const center: L.LatLngTuple = [
+          group.reduce((sum, issue) => sum + issue.lat, 0) / group.length,
+          group.reduce((sum, issue) => sum + issue.lng, 0) / group.length
+        ];
+        const label = group.length + (zoom >= map.getMaxZoom() ? ' incidents; inspect list' : ' incidents; zoom in to inspect');
+        const icon = L.divIcon({
+          className: 'incident-cluster',
+          html: '<span style="display:grid;place-items:center;width:38px;height:38px;border:2px solid #67e8f9;border-radius:50%;background:#164e63;color:white;font-size:14px;font-weight:700;box-shadow:0 0 12px #0891b2">' + group.length + '</span>',
+          iconSize: [38, 38], iconAnchor: [19, 19]
+        });
+        const marker = L.marker(center, { icon, title: label, alt: label, keyboard: true, bubblingMouseEvents: false });
+        marker.on('add', () => {
+          const element = marker.getElement();
+          if (!element) return;
+          element.setAttribute('aria-label', label);
+          element.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            event.stopPropagation();
+            marker.fire('click');
+          });
+        });
+        marker.on('click', () => {
+          if (isPickingLocation) { onPickLocation(center[0], center[1]); return; }
+          if (map.getZoom() < map.getMaxZoom()) {
+            map.setView(center, Math.min(map.getMaxZoom(), map.getZoom() + 2));
+          } else {
+            // Coincident pins cannot separate by zooming; offer every incident.
+            const list = document.createElement('div');
+            group.forEach(issue => {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.className = 'block text-left text-cyan-300 underline p-1';
+              button.textContent = issue.title;
+              button.addEventListener('click', () => { onSelectIssue(issue); map.closePopup(); });
+              list.append(button);
+            });
+            L.popup().setLatLng(center).setContent(list).openOn(map);
+          }
+        });
+        layerGroup.addLayer(marker);
+        return;
+      }
+      const issue = group[0];
       const isSelected = issue.id === selectedIssueId;
       const color = CATEGORY_COLORS[issue.category] || '#06b6d4';
       const radius = Math.max(8, Math.min(22, 8 + issue.upvotes / 3));
@@ -158,14 +432,13 @@ export const IssueMap: React.FC<IssueMapProps> = ({
 
       layerGroup.addLayer(circleMarker);
     });
-  }, [issues, selectedIssueId, onSelectIssue, selectedCategoryFilter, displayMode]);
+  }, [issues, selectedIssueId, onSelectIssue, selectedCategoryFilter, displayMode, zoom, isPickingLocation, onPickLocation]);
 
   // A restored or externally selected issue is focused once its map exists.
   // If filters hide it, keep the inspector open without panning to a hidden
   // marker. It will be focused when the matching marker becomes visible.
   const selectedMapIssue = issues.find(issue =>
-    issue.id === selectedIssueId &&
-    (selectedCategoryFilter === 'all' || issue.category === selectedCategoryFilter)
+    issue.id === selectedIssueId && matchesCategory(issue, selectedCategoryFilter)
   );
   const focusId = selectedMapIssue?.id;
   const focusLat = selectedMapIssue?.lat;
@@ -191,9 +464,21 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       <div className="px-5 py-3.5 border-b border-slate-800/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-950/40">
         <div>
           <h2 className="text-sm font-extrabold text-slate-100 flex items-center gap-2">
-            <Radio className="w-4 h-4 text-cyan-400 animate-pulse" /> Mumbai Live Spatial Map & Density Hotspots
+            {isOnline ? (
+              <>
+                <Radio className="w-4 h-4 text-cyan-400 animate-pulse" /> Mumbai Live Spatial Map & Density Hotspots
+              </>
+            ) : (
+              <>
+                <WifiOff className="w-4 h-4 text-amber-400" /> Mumbai Spatial Map (Offline Local Data)
+              </>
+            )}
           </h2>
-          <p className="text-[11px] text-slate-400">MapTiler dark vector & hybrid tiles with zero-setup CARTO fallback</p>
+          <p className="text-[11px] text-slate-400">
+            {isOnline
+              ? 'MapTiler dark vector & hybrid tiles with zero-setup CARTO fallback'
+              : 'Live map tiles unavailable offline — incident pins and local data remain usable'}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -230,6 +515,18 @@ export const IssueMap: React.FC<IssueMapProps> = ({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            aria-pressed={showWardChoropleth}
+            onClick={() => setShowWardChoropleth((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition border inline-flex items-center gap-1.5 ${
+              showWardChoropleth
+                ? 'bg-cyan-600/20 text-cyan-300 border-cyan-500/40 shadow'
+                : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+            }`}
+          >
+            <MapIcon className="h-3.5 w-3.5" /> Wards
+          </button>
         </div>
       </div>
 
@@ -249,7 +546,11 @@ export const IssueMap: React.FC<IssueMapProps> = ({
             <button
               key={cat.key}
               aria-pressed={isActive}
+ feat/5-export-incidents
+              onClick={() => onCategoryChange(cat.key as IssueCategory | 'all')}
+
               onClick={() => onCategoryChange(cat.key)}
+ main
               className={`px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition border flex items-center gap-1.5 ${
                 isActive
                   ? 'bg-cyan-600 text-white border-cyan-400 shadow-md shadow-cyan-600/30'
@@ -268,15 +569,84 @@ export const IssueMap: React.FC<IssueMapProps> = ({
       {/* Leaflet Map Canvas */}
       <div className="relative flex-1 w-full bg-slate-950">
         <div ref={mapContainerRef} className="w-full h-full z-10" />
+ fix/location-picker
+
+
+ feat/pwa-offline-support
+        {(!isOnline || tilesUnavailable) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-30 bg-slate-950/90 backdrop-blur-md border border-amber-500/40 text-amber-200 px-3.5 py-2.5 rounded-xl shadow-2xl text-[11px] flex items-start gap-2.5"
+          >
+            <WifiOff className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-300">
+                {isOnline ? 'Live map tiles temporarily unavailable' : 'You are offline — live map tiles unavailable'}
+              </p>
+              <p className="text-slate-300 leading-snug mt-0.5">
+                Locally saved incident pins, heatmap density, and report tools remain usable.
+              </p>
+            </div>
+          </div>
+        )}
+
+
+ feat/8-viewport-clustering
+        {!isPickingLocation && (areaChanged || viewportBounds) && (
+          <div className="absolute top-3 left-3 right-12 z-30 flex flex-wrap items-center gap-2 pointer-events-none">
+            {areaChanged && (
+              <button type="button" className="pointer-events-auto bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow border border-cyan-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                onClick={() => {
+                  const bounds = mapInstanceRef.current?.getBounds();
+                  if (!bounds) return;
+                  onSearchArea({ south: bounds.getSouth(), west: bounds.getWest(), north: bounds.getNorth(), east: bounds.getEast() });
+                  setAreaChanged(false);
+                }}>
+                Search this area
+              </button>
+            )}
+            {viewportBounds && (
+              <button type="button" className="pointer-events-auto bg-slate-900 text-cyan-200 px-3 py-2 text-xs rounded-xl shadow border border-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                onClick={() => { onSearchArea(null); setAreaChanged(false); }}>Clear area filter</button>
+            )}
+          </div>
+        )}
+
+        <EmptyState
+          show={!isPickingLocation && !issues.some(i => matchesCategory(i, selectedCategoryFilter))}
+          onReset={onResetFilters}
+          className="absolute inset-0 z-20 flex items-center p-4 pointer-events-none"
+        />
+ main
+
+ main
+        {isPickingLocation && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-35 bg-cyan-600/95 backdrop-blur-md text-white px-5 py-2.5 rounded-full shadow-2xl border border-cyan-300/50 text-xs font-bold flex items-center gap-2 animate-pulse">
+            <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+            Click anywhere on the Mumbai map to place your incident pin
+          </div>
+        )}
+ main
       </div>
 
       {/* Bottom Live Ticker Strip */}
       <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 text-[11px] text-slate-400 flex items-center gap-3">
-        <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold uppercase tracking-wider text-[9px] border border-cyan-500/30 shrink-0">
-          Live Ticker
+        <span
+          className={`px-2 py-0.5 rounded font-bold uppercase tracking-wider text-[9px] border shrink-0 ${
+            isOnline
+              ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30'
+              : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+          }`}
+        >
+          {isOnline ? 'Live Ticker' : 'Local Data'}
         </span>
         <span className="truncate text-slate-300">
-          • Recent Incident: {issues[0]?.title} reported at {issues[0]?.ward} ({issues[0]?.landmark}) • SWoC Contributor branch active.
+ feat/8-viewport-clustering
+          {issues.length ? '• Recent Incident: ' + issues[0].title + ' reported at ' + issues[0].ward + ' (' + issues[0].landmark + ')' : 'No incidents match the filters.'} • SWoC Contributor branch active.
+
+          • {issues[0] ? `Recent Incident: ${issues[0].title} reported at ${issues[0].ward} (${issues[0].landmark})` : 'No recent incidents'} • SWoC Contributor branch active.
+ main
         </span>
       </div>
     </div>
