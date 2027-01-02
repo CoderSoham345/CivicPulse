@@ -94,6 +94,7 @@ function Dashboard() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isInspectorPending, startInspectorTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<string>('map');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [view, setView] = useState(() =>
     parseLoadingViewState(window.location.search, issues.map(issue => issue.id), isInitialLoading)
   );
@@ -425,7 +426,7 @@ const closeInspector = () => {
   return (
     <div
       data-print-map={activeTab === 'map' ? 'true' : undefined}
-      className="min-h-screen bg-slate-950 text-slate-100 flex max-md:flex-col max-md:[&>aside]:w-full font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
+      className="min-h-screen bg-slate-950 text-slate-100 flex font-sans selection:bg-cyan-500 selection:text-slate-950 overflow-x-hidden"
     >
       <a
         href="#incident-feed"
@@ -436,7 +437,20 @@ const closeInspector = () => {
         Skip to Incident Feed
       </a>
       {/* Left Sidebar */}
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      {isSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+        />
+      )}
+      <Sidebar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 bg-slate-950">
@@ -451,6 +465,8 @@ const closeInspector = () => {
           severityFilter={severityFilter}
           onSeverityChange={setSeverityFilter}
           onOpenReportModal={() => setIsReportModalOpen(true)}
+          onMenuClick={() => setIsSidebarOpen(true)}
+          isSidebarOpen={isSidebarOpen}
  fix/38-accessible-incident-feed
           resultAnnouncement={resultAnnouncement}
 
