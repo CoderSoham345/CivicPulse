@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Optional Python backend
+__pycache__/
+.pytest_cache/
+.venv/
+*.sqlite3
+*.sqlite3-*
